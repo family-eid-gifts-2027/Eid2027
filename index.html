@@ -171,29 +171,28 @@
             const receiver = names[(i + 1) % names.length];
             
             const payload = encodeData(JSON.stringify({ from: giver, to: receiver }));
-            const secretLink = `${baseUrl}?g=${payload}`;
-            const message = encodeURIComponent(`مرحباً ${giver} 🎁\nهذا رابطك السري لمعرفة الشخص اللي راح تهديه في العيد:\n${secretLink}`);
-            const waUrl = `https://whatsapp.com{message}`;
+            const secretLink = baseUrl + '?g=' + payload;
+            const message = encodeURIComponent('مرحباً ' + giver + ' 🎁\nهذا رابطك السري لمعرفة الشخص اللي راح تهديه في العيد:\n' + secretLink);
+            const waUrl = 'https://wa.me' + message;
 
             const card = document.createElement('div');
             card.className = 'link-card';
-            card.innerHTML = `
-                <span><strong>${giver}</strong></span>
-                <div class="actions">
-                    <a href="${waUrl}" target="_blank" class="wa-btn">واتساب 📲</a>
-                    <button class="copy-btn" onclick="copyToClipboard('${secretLink}', this)">نسخ</button>
-                </div>
-            `;
+            card.innerHTML = 
+                '<span><strong>' + giver + '</strong></span>' +
+                '<div class="actions">' +
+                    '<a href="' + waUrl + '" target="_blank" class="wa-btn">واتساب 📲</a>' +
+                    '<button class="copy-btn" onclick="copyToClipboard(\'' + secretLink + '\', this)">نسخ</button>' +
+                '</div>';
             container.appendChild(card);
         }
     }
 
     function copyToClipboard(text, btn) {
-        navigator.clipboard.writeText(text).then(() => {
+        navigator.clipboard.writeText(text).then(function() {
             const originalText = btn.innerText;
             btn.innerText = 'تم ✓';
             btn.style.backgroundColor = '#38a169';
-            setTimeout(() => {
+            setTimeout(function() {
                 btn.innerText = originalText;
                 btn.style.backgroundColor = '#3182ce';
             }, 2000);
