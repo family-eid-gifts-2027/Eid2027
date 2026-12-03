@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>قرعة هدايا العيد السرية 🎁</title>
+    <title>قرعة هدايا العيد السرية</title>
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: Tahoma, Arial, sans-serif;
             background-color: #f4f7f6;
             color: #333;
             display: flex;
@@ -54,9 +54,8 @@
             cursor: pointer;
             width: 100%;
             font-weight: bold;
-            transition: background 0.2s;
         }
-        .main-btn:hover { background-color: #235e5f; }
+        .main-btn:disabled { background-color: #a0aec0; cursor: not-allowed; }
         .link-card {
             background: #edf2f7;
             padding: 12px 15px;
@@ -95,45 +94,48 @@
 <body>
 
 <div class="container">
-    <!-- 1. واجهة المنظم -->
+    <div id="loading-view" class="hidden">
+        <h1>جاري التحقق من الرابط...</h1>
+        <p>يرجى الانتظار لحظة واحدة</p>
+    </div>
+
     <div id="setup-view">
-        <h1>🎁 قرعة هدايا العيد</h1>
+        <h1>قرعة هدايا العيد 🎁</h1>
         <p>اكتب أسماء المشاركين (كل اسم في سطر):</p>
         <textarea id="names-input" placeholder="الراقي عبدالرحمن المفتي&#10;ملكة الديربي نبيلة آل الزرعه"></textarea>
         <button class="main-btn" onclick="generateLinks()">إنشاء الروابط السرية</button>
         <div id="links-container" style="margin-top: 20px;"></div>
     </div>
 
-    <!-- 2. واجهة تعيين الرقم السري لأول مرة -->
     <div id="create-pin-view" class="hidden">
-        <h1>🔐 حماية بطاقتك السرية</h1>
-        <p>مرحباً <strong id="new-giver-name"></strong>، اختر رقماً سرياً خاصاً بك (من 4 أرقام) لقفل بطاقتك على هذا الجهاز فقط:</p>
+        <h1>حماية بطاقتك السرية 🔒</h1>
+        <p>مرحباً <strong id="new-giver-name"></strong>، اختر رقماً سرياً خاصاً بك (من 4 أرقام) لقفل بطاقتك نهائياً ومنع أي شخص آخر من فتحها:</p>
         <input type="tel" id="new-pin-input" maxlength="4" placeholder="••••">
-        <button class="main-btn" onclick="saveNewPin()">حفظ الرقم وفتح البطاقة</button>
+        <button class="main-btn" id="save-pin-btn" onclick="saveNewPin()">قفل البطاقة وفتح النتيجة</button>
     </div>
 
-    <!-- 3. واجهة إدخال الرقم السري عند العودة -->
     <div id="verify-pin-view" class="hidden">
-        <h1>🔒 البطاقة مقفلة برقم سري</h1>
-        <p>مرحباً <strong id="verify-giver-name"></strong>، أدخل الرقم السري الذي اخترته سابقاً:</p>
+        <h1>البطاقة مقفلة برقم سري 🔐</h1>
+        <p>مرحباً <strong id="verify-giver-name"></strong>، هذه البطاقة محمية برقم سري تم تعيينه مسبقاً. أدخل الرقم السري لفتحها:</p>
         <input type="tel" id="verify-pin-input" maxlength="4" placeholder="••••">
         <button class="main-btn" onclick="checkSavedPin()">فتح البطاقة</button>
-        <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">الرقم السري غير صحيح!</p>
+        <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">الرقم السري غير صحيح! لا يمكن فتح بطاقة شخص آخر.</p>
     </div>
 
-    <!-- 4. واجهة النتيجة -->
     <div id="result-view" class="hidden">
-        <h1>🎉 عيدكم مبارك!</h1>
+        <h1>عيدكم مبارك! 🎉</h1>
         <p>مرحباً <strong id="giver-name"></strong>، الشخص اللي راح تهديه في العيد هو:</p>
         <div class="gift-box">
             <div class="target-name" id="receiver-name"></div>
         </div>
-        <p style="font-size: 13px; margin-top: 15px; color: #888;">🤫 تذكر: لا تعلم أحد عشان تبقى مفاجأة!</p>
+        <p style="font-size: 13px; margin-top: 15px; color: #888;">تذكر: لا تعلم أحد عشان تبقى مفاجأة!</p>
     </div>
 </div>
 
-<script>
+    <script>
+    const DB_URL = "https://firebasedatabase.app";
     let currentData = null;
+    let serverSavedPin = null;
 
     function encodeData(str) {
         return btoa(unescape(encodeURIComponent(str)));
@@ -142,60 +144,82 @@
         return decodeURIComponent(escape(atob(str)));
     }
 
-    window.onload = function() {
+    window.onload = async function() {
         const urlParams = new URLSearchParams(window.location.search);
-        const urlToken = urlParams.get('g');
+        const urlToken = urlParams.get("g");
         
         if (urlToken) {
+            document.getElementById("setup-view").classList.add("hidden");
+            document.getElementById("loading-view").classList.remove("hidden");
+
             try {
                 currentData = JSON.parse(decodeData(urlToken));
-                document.getElementById('setup-view').classList.add('hidden');
+                const response = await fetch(DB_URL + "/locks/" + currentData.id + ".json");
+                const data = await response.json();
                 
-                const savedPin = localStorage.getItem('eid_pin_' + currentData.id);
-                if (savedPin) {
-                    document.getElementById('verify-pin-view').classList.remove('hidden');
-                    document.getElementById('verify-giver-name').innerText = currentData.from;
+                document.getElementById("loading-view").classList.add("hidden");
+
+                if (data && data.pin) {
+                    serverSavedPin = data.pin;
+                    document.getElementById("verify-pin-view").classList.remove("hidden");
+                    document.getElementById("verify-giver-name").innerText = currentData.from;
                 } else {
-                    document.getElementById('create-pin-view').classList.remove('hidden');
-                    document.getElementById('new-giver-name').innerText = currentData.from;
+                    document.getElementById("create-pin-view").classList.remove("hidden");
+                    document.getElementById("new-giver-name").innerText = currentData.from;
                 }
             } catch (e) {
-                alert("الرابط غير صالح!");
+                document.getElementById("loading-view").classList.add("hidden");
+                alert("حدث خطأ في الاتصال أو الرابط غير صالح!");
             }
         }
     };
 
-    function saveNewPin() {
-        const pin = document.getElementById('new-pin-input').value.trim();
+    async function saveNewPin() {
+        const pin = document.getElementById("new-pin-input").value.trim();
         if (pin.length < 4 || isNaN(pin)) {
             alert("الرجاء إدخال 4 أرقام صحيحة.");
             return;
         }
-        localStorage.setItem('eid_pin_' + currentData.id, pin);
-        document.getElementById('create-pin-view').classList.add('hidden');
-        showResult();
+
+        const btn = document.getElementById("save-pin-btn");
+        btn.disabled = true;
+        btn.innerText = "جاري القفل...";
+
+        try {
+            await fetch(DB_URL + "/locks/" + currentData.id + ".json", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pin: pin, lockedAt: new Date().toISOString() })
+            });
+
+            document.getElementById("create-pin-view").classList.add("hidden");
+            showResult();
+        } catch (e) {
+            alert("تعذر الاتصال بالسيرفر، حاول مرة أخرى.");
+            btn.disabled = false;
+            btn.innerText = "قفل البطاقة وفتح النتيجة";
+        }
     }
 
     function checkSavedPin() {
-        const enteredPin = document.getElementById('verify-pin-input').value.trim();
-        const savedPin = localStorage.getItem('eid_pin_' + currentData.id);
-        if (enteredPin === savedPin) {
-            document.getElementById('verify-pin-view').classList.add('hidden');
+        const enteredPin = document.getElementById("verify-pin-input").value.trim();
+        if (enteredPin === serverSavedPin) {
+            document.getElementById("verify-pin-view").classList.add("hidden");
             showResult();
         } else {
-            document.getElementById('pin-error').classList.remove('hidden');
+            document.getElementById("pin-error").classList.remove("hidden");
         }
     }
 
     function showResult() {
-        document.getElementById('result-view').classList.remove('hidden');
-        document.getElementById('giver-name').innerText = currentData.from;
-        document.getElementById('receiver-name').innerText = currentData.to;
+        document.getElementById("result-view").classList.remove("hidden");
+        document.getElementById("giver-name").innerText = currentData.from;
+        document.getElementById("receiver-name").innerText = currentData.to;
     }
 
     function generateLinks() {
-        const rawText = document.getElementById('names-input').value;
-        let names = rawText.split('\n').map(n => n.trim()).filter(n => n !== '');
+        const rawText = document.getElementById("names-input").value;
+        let names = rawText.split("\n").map(function(n) { return n.trim(); }).filter(function(n) { return n !== ""; });
 
         if (names.length < 3) {
             alert("الرجاء إدخال 3 أسماء على الأقل.");
@@ -204,18 +228,20 @@
 
         for (let i = names.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
-            [names[i], names[j]] = [names[j], names[i]];
+            const temp = names[i];
+            names[i] = names[j];
+            names[j] = temp;
         }
 
-        const container = document.getElementById('links-container');
-        container.innerHTML = '<p><strong>انسخ رابط كل شخص وأرسله له في الخاص:</strong></p>';
+        const container = document.getElementById("links-container");
+        container.innerHTML = "<p><strong>انسخ رابط كل شخص وأرسله له في الخاص:</strong></p>";
 
         const baseUrl = window.location.origin + window.location.pathname;
 
         for (let i = 0; i < names.length; i++) {
             const giver = names[i];
             const receiver = names[(i + 1) % names.length];
-            const uniqueId = Math.random().toString(36).substring(2, 10);
+            const uniqueId = "user_" + Date.now() + "_" + Math.random().toString(36).substring(2, 8);
             
             const payload = encodeData(JSON.stringify({ 
                 from: giver, 
@@ -223,27 +249,36 @@
                 id: uniqueId
             }));
             
-            const secretLink = baseUrl + '?g=' + payload;
-            const cleanMessage = `مرحباً ${giver} 🎁\nهذا رابطك السري لقرعة العيد:\n${secretLink}`;
+            const secretLink = baseUrl + "?g=" + payload;
+            const cleanMessage = "عيدكم مبارك يا " + giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (افتحه وضع رقماً سرياً خاصاً بك لقفل بطاقتك):\n" + secretLink;
 
-            const card = document.createElement('div');
-            card.className = 'link-card';
-            card.innerHTML = 
-                '<span><strong>' + giver + '</strong></span>' +
-                '<button class="copy-btn" onclick="copyMessage(\'' + encodeData(cleanMessage) + '\', this)">نسخ الرابط</button>';
+            const card = document.createElement("div");
+            card.className = "link-card";
+            
+            const nameSpan = document.createElement("span");
+            nameSpan.innerHTML = "<strong>" + giver + "</strong>";
+            
+            const copyBtn = document.createElement("button");
+            copyBtn.className = "copy-btn";
+            copyBtn.innerText = "نسخ الرابط";
+            copyBtn.onclick = function() {
+                copyMessage(cleanMessage, copyBtn);
+            };
+
+            card.appendChild(nameSpan);
+            card.appendChild(copyBtn);
             container.appendChild(card);
         }
     }
 
-    function copyMessage(encodedMsg, btn) {
-        const text = decodeData(encodedMsg);
+    function copyMessage(text, btn) {
         navigator.clipboard.writeText(text).then(function() {
             const originalText = btn.innerText;
-            btn.innerText = 'تم النسخ ✓';
-            btn.style.backgroundColor = '#38a169';
+            btn.innerText = "تم النسخ ✓";
+            btn.style.backgroundColor = "#38a169";
             setTimeout(function() {
                 btn.innerText = originalText;
-                btn.style.backgroundColor = '#2c7a7b';
+                btn.style.backgroundColor = "#2c7a7b";
             }, 2000);
         });
     }
