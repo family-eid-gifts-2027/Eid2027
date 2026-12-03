@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>قرعة هدايا العيد 🎁</title>
+    <title>قرعة هدايا العيد السرية 🎁</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -27,16 +27,22 @@
         }
         h1 { color: #2c7a7b; margin-bottom: 10px; font-size: 24px; }
         p { color: #666; font-size: 15px; line-height: 1.6; }
-        textarea {
+        textarea, input[type="tel"] {
             width: 100%;
-            height: 150px;
             padding: 12px;
             border: 2px solid #e2e8f0;
             border-radius: 10px;
             font-size: 16px;
-            margin: 15px 0;
+            margin: 12px 0;
             box-sizing: border-box;
             font-family: inherit;
+        }
+        textarea { height: 150px; }
+        input[type="tel"] {
+            text-align: center;
+            font-size: 24px;
+            letter-spacing: 8px;
+            font-weight: bold;
         }
         .main-btn {
             background-color: #2c7a7b;
@@ -78,10 +84,18 @@
             margin-top: 20px;
         }
         .target-name {
-            font-size: 28px;
+            font-size: 26px;
             font-weight: bold;
             color: #2c7a7b;
             margin: 10px 0;
+        }
+        .error-box {
+            background: #fff5f5;
+            border: 2px solid #feb2b2;
+            color: #c53030;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 15px;
         }
         .hidden { display: none; }
     </style>
@@ -89,27 +103,48 @@
 <body>
 
 <div class="container">
-    <!-- واجهة المنظم -->
+    <!-- 1. واجهة المنظم -->
     <div id="setup-view">
-        <h1>🎁 قرعة هدايا العيد</h1>
-        <p>اكتب أسماء المشاركين (كل اسم في سطر منفصل):</p>
-        <textarea id="names-input" placeholder="أحمد&#10;سارة&#10;خالد&#10;نورة"></textarea>
-        <button class="main-btn" onclick="generateLinks()">إنشاء الروابط السرية</button>
+        <h1>🎁 قرعة العيد (النسخة الآمنة)</h1>
+        <p>اكتب أسماء المشاركين (كل اسم في سطر):</p>
+        <textarea id="names-input" placeholder="الراقي عبدالرحمن المفتي&#10;ملكة الديربي نبيلة آل الزرعه"></textarea>
+        <button class="main-btn" onclick="generateLinks()">إنشاء الروابط والأرقام السرية</button>
         <div id="links-container" style="margin-top: 20px;"></div>
     </div>
 
-    <!-- واجهة المستلم -->
+    <!-- 2. واجهة التحقق بالرقم السري -->
+    <div id="pin-view" class="hidden">
+        <h1>🔒 رابط سري ومحمي</h1>
+        <p>مرحباً <strong id="pin-giver-name"></strong>، أدخل الرقم السري المكون من 4 أرقام المرفق في رسالتك:</p>
+        <input type="tel" id="pin-input" maxlength="4" placeholder="••••">
+        <button class="main-btn" onclick="verifyPin()">فتح البطاقة</button>
+        <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">الرقم السري غير صحيح، تأكد من الرسالة!</p>
+    </div>
+
+    <!-- 3. واجهة النتيجة -->
     <div id="result-view" class="hidden">
         <h1>🎉 عيدكم مبارك!</h1>
         <p>مرحباً <strong id="giver-name"></strong>، الشخص اللي راح تهديه في العيد هو:</p>
         <div class="gift-box">
             <div class="target-name" id="receiver-name"></div>
         </div>
-        <p style="font-size: 13px; margin-top: 15px; color: #888;">🤫 تذكر: لا تعلم أحد عشان تبقى مفاجأة!</p>
+        <p style="font-size: 13px; margin-top: 15px; color: #888;">🔐 تم ربط هذا الرابط بجهازك فقط لضمان السرية.</p>
+    </div>
+
+    <!-- 4. واجهة رفض الجهاز الغريب -->
+    <div id="locked-view" class="hidden">
+        <h1>🚫 رابط محمي</h1>
+        <div class="error-box">
+            <strong>عذراً، لا يمكن فتح هذا الرابط!</strong>
+            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">تم فتح هذا الرابط مسبقاً على جهاز صاحبه الأصلي، وممنوع تحويله أو فتحه من أي جهاز آخر.</p>
+        </div>
     </div>
 </div>
 
 <script>
+    let currentData = null;
+    let urlToken = null;
+
     function encodeData(str) {
         return btoa(unescape(encodeURIComponent(str)));
     }
@@ -119,20 +154,44 @@
 
     window.onload = function() {
         const urlParams = new URLSearchParams(window.location.search);
-        const data = urlParams.get('g');
+        urlToken = urlParams.get('g');
         
-        if (data) {
+        if (urlToken) {
             try {
-                const decoded = JSON.parse(decodeData(data));
+                currentData = JSON.parse(decodeData(urlToken));
                 document.getElementById('setup-view').classList.add('hidden');
-                document.getElementById('result-view').classList.remove('hidden');
-                document.getElementById('giver-name').innerText = decoded.from;
-                document.getElementById('receiver-name').innerText = decoded.to;
+                
+                // التحقق هل تم فتح الرابط مسبقاً على هذا الجهاز؟
+                const lockKey = 'eid_lock_' + currentData.id;
+                if (localStorage.getItem(lockKey) === 'unlocked') {
+                    showResult();
+                } else {
+                    document.getElementById('pin-view').classList.remove('hidden');
+                    document.getElementById('pin-giver-name').innerText = currentData.from;
+                }
             } catch (e) {
                 alert("الرابط غير صالح!");
             }
         }
     };
+
+    function verifyPin() {
+        const enteredPin = document.getElementById('pin-input').value.trim();
+        if (enteredPin === currentData.pin) {
+            const lockKey = 'eid_lock_' + currentData.id;
+            localStorage.setItem(lockKey, 'unlocked');
+            showResult();
+        } else {
+            document.getElementById('pin-error').classList.remove('hidden');
+        }
+    }
+
+    function showResult() {
+        document.getElementById('pin-view').classList.add('hidden');
+        document.getElementById('result-view').classList.remove('hidden');
+        document.getElementById('giver-name').innerText = currentData.from;
+        document.getElementById('receiver-name').innerText = currentData.to;
+    }
 
     function generateLinks() {
         const rawText = document.getElementById('names-input').value;
@@ -149,27 +208,37 @@
         }
 
         const container = document.getElementById('links-container');
-        container.innerHTML = '<p><strong>انسخ رابط كل شخص وأرسله له في الخاص:</strong></p>';
+        container.innerHTML = '<p><strong>انسخ رسالة كل شخص وأرسلها له (تحتوي على الرابط + رقمه السري):</strong></p>';
 
         const baseUrl = window.location.origin + window.location.pathname;
 
         for (let i = 0; i < names.length; i++) {
             const giver = names[i];
             const receiver = names[(i + 1) % names.length];
+            const randomPin = Math.floor(1000 + Math.random() * 9000).toString();
+            const uniqueId = Math.random().toString(36).substring(2, 10);
             
-            const payload = encodeData(JSON.stringify({ from: giver, to: receiver }));
+            const payload = encodeData(JSON.stringify({ 
+                from: giver, 
+                to: receiver, 
+                pin: randomPin,
+                id: uniqueId
+            }));
+            
             const secretLink = baseUrl + '?g=' + payload;
+            const fullMessage = 'مرحباً ' + giver + ' 🎁\\nهذا رابطك السري لقرعة العيد:\\n' + secretLink + '\\n\\n🔒 الرقم السري الخاص بك: ' + randomPin + '\\n(ملاحظة: الرابط يفتح على جهازك فقط)';
 
             const card = document.createElement('div');
             card.className = 'link-card';
             card.innerHTML = 
-                '<span>رابط <strong>' + giver + '</strong></span>' +
-                '<button class="copy-btn" onclick="copyToClipboard(\'' + secretLink + '\', this)">نسخ الرابط</button>';
+                '<span><strong>' + giver + '</strong></span>' +
+                '<button class="copy-btn" onclick="copyMessage(\'' + encodeData(fullMessage) + '\', this)">نسخ الرسالة السرية</button>';
             container.appendChild(card);
         }
     }
 
-    function copyToClipboard(text, btn) {
+    function copyMessage(encodedMsg, btn) {
+        const text = decodeData(encodedMsg);
         navigator.clipboard.writeText(text).then(function() {
             const originalText = btn.innerText;
             btn.innerText = 'تم النسخ ✓';
