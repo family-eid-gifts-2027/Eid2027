@@ -131,12 +131,21 @@
         <p style="font-size: 13px; margin-top: 15px; color: #888;">تذكر: لا تعلم أحد عشان تبقى مفاجأة!</p>
     </div>
 </div>
-<script>
-    const DB_URL = "https://firebasedatabase.app";
+<script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getDatabase, ref, set, get, update } from "https://gstatic.com";
+
+    const firebaseConfig = {
+        databaseURL: "https://firebasedatabase.app"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
     let currentRecordId = null;
     let currentData = null;
 
-    window.onload = async function() {
+    window.addEventListener("DOMContentLoaded", async function() {
         const urlParams = new URLSearchParams(window.location.search);
         currentRecordId = urlParams.get("id");
         
@@ -145,16 +154,15 @@
             document.getElementById("loading-view").classList.remove("hidden");
 
             try {
-                const response = await fetch(DB_URL + "/draws/" + currentRecordId + ".json");
-                if (!response.ok) throw new Error("HTTP " + response.status);
-                currentData = await response.json();
-                
+                const snapshot = await get(ref(db, "draws/" + currentRecordId));
                 document.getElementById("loading-view").classList.add("hidden");
 
-                if (!currentData || !currentData.from) {
+                if (!snapshot.exists()) {
                     alert("الرابط غير موجود أو انتهت صلاحيته!");
                     return;
                 }
+
+                currentData = snapshot.val();
 
                 if (currentData.pin) {
                     document.getElementById("verify-pin-view").classList.remove("hidden");
@@ -168,9 +176,9 @@
                 alert("خطأ في الاتصال: " + e.message);
             }
         }
-    };
+    });
 
-    async function saveNewPin() {
+    window.saveNewPin = async function() {
         const pin = document.getElementById("new-pin-input").value.trim();
         if (pin.length < 4 || isNaN(pin)) {
             alert("الرجاء إدخال 4 أرقام صحيحة.");
@@ -182,13 +190,7 @@
         btn.innerText = "جاري القفل...";
 
         try {
-            const response = await fetch(DB_URL + "/draws/" + currentRecordId + "/pin.json", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(pin)
-            });
-            if (!response.ok) throw new Error("HTTP " + response.status);
-
+            await update(ref(db, "draws/" + currentRecordId), { pin: pin });
             document.getElementById("create-pin-view").classList.add("hidden");
             showResult();
         } catch (e) {
@@ -196,9 +198,9 @@
             btn.disabled = false;
             btn.innerText = "قفل البطاقة وفتح النتيجة";
         }
-    }
+    };
 
-    function checkSavedPin() {
+    window.checkSavedPin = function() {
         const enteredPin = document.getElementById("verify-pin-input").value.trim();
         if (enteredPin === currentData.pin) {
             document.getElementById("verify-pin-view").classList.add("hidden");
@@ -206,7 +208,7 @@
         } else {
             document.getElementById("pin-error").classList.remove("hidden");
         }
-    }
+    };
 
     function showResult() {
         document.getElementById("result-view").classList.remove("hidden");
@@ -214,7 +216,7 @@
         document.getElementById("receiver-name").innerText = currentData.to;
     }
 
-    async function generateLinks() {
+    window.generateLinks = async function() {
         const rawText = document.getElementById("names-input").value;
         let names = rawText.split("\n").map(function(n) { return n.trim(); }).filter(function(n) { return n !== ""; });
 
@@ -225,7 +227,7 @@
 
         const btn = document.getElementById("gen-btn");
         btn.disabled = true;
-        btn.innerText = "جاري الحفظ دفعة واحدة...";
+        btn.innerText = "جاري الحفظ...";
 
         for (let i = names.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -243,7 +245,7 @@
             const receiver = names[(i + 1) % names.length];
             const shortId = "g" + Math.floor(100000 + Math.random() * 900000);
             
-            batchData[shortId] = { from: giver, to: receiver };
+            batchData["draws/" + shortId] = { from: giver, to: receiver };
             generatedList.push({
                 giver: giver,
                 link: baseUrl + "?id=" + shortId
@@ -251,14 +253,7 @@
         }
 
         try {
-            // حفظ جميع الأسماء في طلب واحد فقط
-            const response = await fetch(DB_URL + "/draws.json", {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(batchData)
-            });
-
-            if (!response.ok) throw new Error("رمز الخطأ: " + response.status);
+            await update(ref(db), batchData);
 
             const container = document.getElementById("links-container");
             container.innerHTML = "<p><strong>تم الحفظ! انسخ رابط كل شخص وأرسله له في الخاص:</strong></p>";
@@ -290,7 +285,7 @@
             btn.disabled = false;
             btn.innerText = "إنشاء الروابط السرية";
         }
-    }
+    };
 
     function copyMessage(text, btn) {
         navigator.clipboard.writeText(text).then(function() {
