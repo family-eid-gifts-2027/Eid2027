@@ -89,14 +89,6 @@
             color: #2c7a7b;
             margin: 10px 0;
         }
-        .error-box {
-            background: #fff5f5;
-            border: 2px solid #feb2b2;
-            color: #c53030;
-            padding: 20px;
-            border-radius: 12px;
-            margin-top: 15px;
-        }
         .hidden { display: none; }
     </style>
 </head>
@@ -105,45 +97,43 @@
 <div class="container">
     <!-- 1. واجهة المنظم -->
     <div id="setup-view">
-        <h1>🎁 قرعة العيد (النسخة الآمنة)</h1>
+        <h1>🎁 قرعة هدايا العيد</h1>
         <p>اكتب أسماء المشاركين (كل اسم في سطر):</p>
         <textarea id="names-input" placeholder="الراقي عبدالرحمن المفتي&#10;ملكة الديربي نبيلة آل الزرعه"></textarea>
-        <button class="main-btn" onclick="generateLinks()">إنشاء الروابط والأرقام السرية</button>
+        <button class="main-btn" onclick="generateLinks()">إنشاء الروابط السرية</button>
         <div id="links-container" style="margin-top: 20px;"></div>
     </div>
 
-    <!-- 2. واجهة التحقق بالرقم السري -->
-    <div id="pin-view" class="hidden">
-        <h1>🔒 رابط سري ومحمي</h1>
-        <p>مرحباً <strong id="pin-giver-name"></strong>، أدخل الرقم السري المكون من 4 أرقام المرفق في رسالتك:</p>
-        <input type="tel" id="pin-input" maxlength="4" placeholder="••••">
-        <button class="main-btn" onclick="verifyPin()">فتح البطاقة</button>
-        <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">الرقم السري غير صحيح، تأكد من الرسالة!</p>
+    <!-- 2. واجهة تعيين الرقم السري لأول مرة -->
+    <div id="create-pin-view" class="hidden">
+        <h1>🔐 حماية بطاقتك السرية</h1>
+        <p>مرحباً <strong id="new-giver-name"></strong>، اختر رقماً سرياً خاصاً بك (من 4 أرقام) لقفل بطاقتك على هذا الجهاز فقط:</p>
+        <input type="tel" id="new-pin-input" maxlength="4" placeholder="••••">
+        <button class="main-btn" onclick="saveNewPin()">حفظ الرقم وفتح البطاقة</button>
     </div>
 
-    <!-- 3. واجهة النتيجة -->
+    <!-- 3. واجهة إدخال الرقم السري عند العودة -->
+    <div id="verify-pin-view" class="hidden">
+        <h1>🔒 البطاقة مقفلة برقم سري</h1>
+        <p>مرحباً <strong id="verify-giver-name"></strong>، أدخل الرقم السري الذي اخترته سابقاً:</p>
+        <input type="tel" id="verify-pin-input" maxlength="4" placeholder="••••">
+        <button class="main-btn" onclick="checkSavedPin()">فتح البطاقة</button>
+        <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">الرقم السري غير صحيح!</p>
+    </div>
+
+    <!-- 4. واجهة النتيجة -->
     <div id="result-view" class="hidden">
         <h1>🎉 عيدكم مبارك!</h1>
         <p>مرحباً <strong id="giver-name"></strong>، الشخص اللي راح تهديه في العيد هو:</p>
         <div class="gift-box">
             <div class="target-name" id="receiver-name"></div>
         </div>
-        <p style="font-size: 13px; margin-top: 15px; color: #888;">🔐 تم ربط هذا الرابط بجهازك فقط لضمان السرية.</p>
-    </div>
-
-    <!-- 4. واجهة رفض الجهاز الغريب -->
-    <div id="locked-view" class="hidden">
-        <h1>🚫 رابط محمي</h1>
-        <div class="error-box">
-            <strong>عذراً، لا يمكن فتح هذا الرابط!</strong>
-            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">تم فتح هذا الرابط مسبقاً على جهاز صاحبه الأصلي، وممنوع تحويله أو فتحه من أي جهاز آخر.</p>
-        </div>
+        <p style="font-size: 13px; margin-top: 15px; color: #888;">🤫 تذكر: لا تعلم أحد عشان تبقى مفاجأة!</p>
     </div>
 </div>
 
 <script>
     let currentData = null;
-    let urlToken = null;
 
     function encodeData(str) {
         return btoa(unescape(encodeURIComponent(str)));
@@ -154,20 +144,20 @@
 
     window.onload = function() {
         const urlParams = new URLSearchParams(window.location.search);
-        urlToken = urlParams.get('g');
+        const urlToken = urlParams.get('g');
         
         if (urlToken) {
             try {
                 currentData = JSON.parse(decodeData(urlToken));
                 document.getElementById('setup-view').classList.add('hidden');
                 
-                // التحقق هل تم فتح الرابط مسبقاً على هذا الجهاز؟
-                const lockKey = 'eid_lock_' + currentData.id;
-                if (localStorage.getItem(lockKey) === 'unlocked') {
-                    showResult();
+                const savedPin = localStorage.getItem('eid_pin_' + currentData.id);
+                if (savedPin) {
+                    document.getElementById('verify-pin-view').classList.remove('hidden');
+                    document.getElementById('verify-giver-name').innerText = currentData.from;
                 } else {
-                    document.getElementById('pin-view').classList.remove('hidden');
-                    document.getElementById('pin-giver-name').innerText = currentData.from;
+                    document.getElementById('create-pin-view').classList.remove('hidden');
+                    document.getElementById('new-giver-name').innerText = currentData.from;
                 }
             } catch (e) {
                 alert("الرابط غير صالح!");
@@ -175,11 +165,22 @@
         }
     };
 
-    function verifyPin() {
-        const enteredPin = document.getElementById('pin-input').value.trim();
-        if (enteredPin === currentData.pin) {
-            const lockKey = 'eid_lock_' + currentData.id;
-            localStorage.setItem(lockKey, 'unlocked');
+    function saveNewPin() {
+        const pin = document.getElementById('new-pin-input').value.trim();
+        if (pin.length < 4 || isNaN(pin)) {
+            alert("الرجاء إدخال 4 أرقام صحيحة.");
+            return;
+        }
+        localStorage.setItem('eid_pin_' + currentData.id, pin);
+        document.getElementById('create-pin-view').classList.add('hidden');
+        showResult();
+    }
+
+    function checkSavedPin() {
+        const enteredPin = document.getElementById('verify-pin-input').value.trim();
+        const savedPin = localStorage.getItem('eid_pin_' + currentData.id);
+        if (enteredPin === savedPin) {
+            document.getElementById('verify-pin-view').classList.add('hidden');
             showResult();
         } else {
             document.getElementById('pin-error').classList.remove('hidden');
@@ -187,7 +188,6 @@
     }
 
     function showResult() {
-        document.getElementById('pin-view').classList.add('hidden');
         document.getElementById('result-view').classList.remove('hidden');
         document.getElementById('giver-name').innerText = currentData.from;
         document.getElementById('receiver-name').innerText = currentData.to;
@@ -208,31 +208,29 @@
         }
 
         const container = document.getElementById('links-container');
-        container.innerHTML = '<p><strong>انسخ رسالة كل شخص وأرسلها له (تحتوي على الرابط + رقمه السري):</strong></p>';
+        container.innerHTML = '<p><strong>انسخ رابط كل شخص وأرسله له في الخاص:</strong></p>';
 
         const baseUrl = window.location.origin + window.location.pathname;
 
         for (let i = 0; i < names.length; i++) {
             const giver = names[i];
             const receiver = names[(i + 1) % names.length];
-            const randomPin = Math.floor(1000 + Math.random() * 9000).toString();
             const uniqueId = Math.random().toString(36).substring(2, 10);
             
             const payload = encodeData(JSON.stringify({ 
                 from: giver, 
                 to: receiver, 
-                pin: randomPin,
                 id: uniqueId
             }));
             
             const secretLink = baseUrl + '?g=' + payload;
-            const fullMessage = 'مرحباً ' + giver + ' 🎁\\nهذا رابطك السري لقرعة العيد:\\n' + secretLink + '\\n\\n🔒 الرقم السري الخاص بك: ' + randomPin + '\\n(ملاحظة: الرابط يفتح على جهازك فقط)';
+            const cleanMessage = `مرحباً ${giver} 🎁\nهذا رابطك السري لقرعة العيد:\n${secretLink}`;
 
             const card = document.createElement('div');
             card.className = 'link-card';
             card.innerHTML = 
                 '<span><strong>' + giver + '</strong></span>' +
-                '<button class="copy-btn" onclick="copyMessage(\'' + encodeData(fullMessage) + '\', this)">نسخ الرسالة السرية</button>';
+                '<button class="copy-btn" onclick="copyMessage(\'' + encodeData(cleanMessage) + '\', this)">نسخ الرابط</button>';
             container.appendChild(card);
         }
     }
