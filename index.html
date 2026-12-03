@@ -146,6 +146,7 @@
 
             try {
                 const response = await fetch(DB_URL + "/draws/" + currentRecordId + ".json");
+                if (!response.ok) throw new Error("HTTP " + response.status);
                 currentData = await response.json();
                 
                 document.getElementById("loading-view").classList.add("hidden");
@@ -164,7 +165,7 @@
                 }
             } catch (e) {
                 document.getElementById("loading-view").classList.add("hidden");
-                alert("تعذر الاتصال بقاعدة البيانات، تأكد من الإنترنت.");
+                alert("خطأ في الاتصال: " + e.message);
             }
         }
     };
@@ -181,16 +182,17 @@
         btn.innerText = "جاري القفل...";
 
         try {
-            await fetch(DB_URL + "/draws/" + currentRecordId + "/pin.json", {
+            const response = await fetch(DB_URL + "/draws/" + currentRecordId + "/pin.json", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(pin)
             });
+            if (!response.ok) throw new Error("HTTP " + response.status);
 
             document.getElementById("create-pin-view").classList.add("hidden");
             showResult();
         } catch (e) {
-            alert("حدث خطأ أثناء الحفظ، حاول مرة أخرى.");
+            alert("حدث خطأ أثناء الحفظ: " + e.message);
             btn.disabled = false;
             btn.innerText = "قفل البطاقة وفتح النتيجة";
         }
@@ -223,7 +225,7 @@
 
         const btn = document.getElementById("gen-btn");
         btn.disabled = true;
-        btn.innerText = "جاري إنشاء وحفظ الروابط...";
+        btn.innerText = "جاري الحفظ دفعة واحدة...";
 
         for (let i = names.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -232,30 +234,44 @@
             names[j] = temp;
         }
 
-        const container = document.getElementById("links-container");
-        container.innerHTML = "<p><strong>انسخ رابط كل شخص وأرسله له في الخاص:</strong></p>";
+        const batchData = {};
+        const generatedList = [];
         const baseUrl = window.location.origin + window.location.pathname;
 
-        try {
-            for (let i = 0; i < names.length; i++) {
-                const giver = names[i];
-                const receiver = names[(i + 1) % names.length];
-                const shortId = "g" + Math.floor(100000 + Math.random() * 900000);
-                
-                await fetch(DB_URL + "/draws/" + shortId + ".json", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ from: giver, to: receiver })
-                });
+        for (let i = 0; i < names.length; i++) {
+            const giver = names[i];
+            const receiver = names[(i + 1) % names.length];
+            const shortId = "g" + Math.floor(100000 + Math.random() * 900000);
+            
+            batchData[shortId] = { from: giver, to: receiver };
+            generatedList.push({
+                giver: giver,
+                link: baseUrl + "?id=" + shortId
+            });
+        }
 
-                const secretLink = baseUrl + "?id=" + shortId;
-                const cleanMessage = "عيدكم مبارك يا " + giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (افتحه وضع رقماً سرياً خاصاً بك لقفل بطاقتك):\n" + secretLink;
+        try {
+            // حفظ جميع الأسماء في طلب واحد فقط
+            const response = await fetch(DB_URL + "/draws.json", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(batchData)
+            });
+
+            if (!response.ok) throw new Error("رمز الخطأ: " + response.status);
+
+            const container = document.getElementById("links-container");
+            container.innerHTML = "<p><strong>تم الحفظ! انسخ رابط كل شخص وأرسله له في الخاص:</strong></p>";
+
+            for (let i = 0; i < generatedList.length; i++) {
+                const item = generatedList[i];
+                const cleanMessage = "عيدكم مبارك يا " + item.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (افتحه وضع رقماً سرياً خاصاً بك لقفل بطاقتك):\n" + item.link;
 
                 const card = document.createElement("div");
                 card.className = "link-card";
                 
                 const nameSpan = document.createElement("span");
-                nameSpan.innerHTML = "<strong>" + giver + "</strong>";
+                nameSpan.innerHTML = "<strong>" + item.giver + "</strong>";
                 
                 const copyBtn = document.createElement("button");
                 copyBtn.className = "copy-btn";
@@ -270,7 +286,7 @@
             }
             btn.innerText = "تم إنشاء الروابط بنجاح ✓";
         } catch (e) {
-            alert("تعذر الحفظ في قاعدة البيانات، تأكد من تفعيل Rules.");
+            alert("فشل الحفظ: " + e.message);
             btn.disabled = false;
             btn.innerText = "إنشاء الروابط السرية";
         }
