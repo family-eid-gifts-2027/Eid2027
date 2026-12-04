@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>قرعة هدايا العيد السرية 🎁</title>
-    <script src="https://gstatic.com"></script>
-    <script src="https://gstatic.com"></script>
     <style>
         body {
             font-family: Tahoma, Arial, sans-serif;
@@ -58,7 +56,6 @@
             font-weight: bold;
             margin-top: 6px;
         }
-        .main-btn:disabled { background-color: #a0aec0; cursor: not-allowed; }
         .group-btn {
             background-color: #3182ce;
             color: white;
@@ -103,13 +100,14 @@
             color: #2c7a7b;
             margin: 8px 0;
         }
-        .error-box {
-            background: #fff5f5;
-            border: 2px solid #feb2b2;
-            color: #c53030;
-            padding: 18px;
-            border-radius: 12px;
-            margin-top: 15px;
+        .warning-box {
+            background: #fffaf0;
+            border: 1px solid #fbd38d;
+            color: #9c4221;
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-bottom: 12px;
         }
         .hidden { display: none; }
     </style>
@@ -117,116 +115,84 @@
 <body>
 
 <div class="container">
-    <!-- شاشة التحميل -->
-    <div id="loading-view" class="hidden">
-        <h1>جاري الاتصال... ⏳</h1>
-        <p>لحظة واحدة من فضلك</p>
-    </div>
-
     <!-- 1. واجهة المنظم -->
     <div id="setup-view">
         <h1>قرعة هدايا العيد السرية 🎁</h1>
         <p>اكتب أسماء المشاركين (كل اسم في سطر):</p>
         <textarea id="names-input" placeholder="الراقي عبدالرحمن المفتي&#10;ملكة الديربي نبيلة آل الزرعه"></textarea>
-        <button class="main-btn" id="gen-btn" onclick="generateLinks()">إنشاء الروابط السرية</button>
+        <button class="main-btn" onclick="generateLinks()">إنشاء الروابط السرية فوراً ⚡</button>
         <div id="links-container" style="margin-top: 15px;"></div>
     </div>
 
-    <!-- 2. واجهة تعيين الرقم السري لأول مرة -->
+    <!-- 2. واجهة تأكيد الهوية وقفل البطاقة برقم سري -->
     <div id="create-pin-view" class="hidden">
-        <h1>حماية بطاقتك السرية 🔒</h1>
-        <p>مرحباً <strong id="new-giver-name"></strong>، اختر رقماً سرياً خاصاً بك (من 4 أرقام) لقفل بطاقتك على هذا الجهاز فقط:</p>
+        <h1>بطاقة سرية خاصة 🔒</h1>
+        <div class="warning-box">
+            ⚠️ تنبيه: هذه البطاقة مخصصة لـ <strong id="warn-giver-name"></strong> فقط! إذا لم تكن أنت صاحب الاسم، أغلق الصفحة فوراً.
+        </div>
+        <p>أهلاً <strong id="new-giver-name"></strong>، ابتكر رقماً سرياً خاصاً بك (من 4 أرقام) لقفل بطاقتك وحمايتها:</p>
         <input type="tel" id="new-pin-input" maxlength="4" placeholder="••••">
-        <button class="main-btn" id="save-pin-btn" onclick="saveNewPin()">قفل البطاقة وفتح النتيجة</button>
+        <button class="main-btn" onclick="saveNewPin()">قفل البطاقة وكشف النتيجة</button>
     </div>
 
     <!-- 3. واجهة إدخال الرقم السري المحفوظ -->
     <div id="verify-pin-view" class="hidden">
         <h1>البطاقة مقفلة برقم سري 🔐</h1>
-        <p>مرحباً <strong id="verify-giver-name"></strong>، أدخل الرقم السري الذي اخترته مسبقاً لفتح البطاقة:</p>
+        <p>مرحباً <strong id="verify-giver-name"></strong>، أدخل الرقم السري الخاص بك لفتح البطاقة:</p>
         <input type="tel" id="verify-pin-input" maxlength="4" placeholder="••••">
         <button class="main-btn" onclick="checkSavedPin()">فتح البطاقة</button>
         <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">الرقم السري غير صحيح!</p>
     </div>
 
-    <!-- 4. واجهة منع فتح الرابط من جهاز آخر -->
-    <div id="locked-device-view" class="hidden">
-        <h1>رابط محمي ومقفل 🚫</h1>
-        <div class="error-box">
-            <strong>عذراً، لا يمكن فتح هذا الرابط!</strong>
-            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">تم تفعيل وقفل هذا الرابط مسبقاً على جهاز صاحبه الأصلي (<strong id="locked-owner-name"></strong>)، وممنوع فتحه من أي جهاز آخر.</p>
-        </div>
-    </div>
-
-    <!-- 5. واجهة النتيجة -->
+    <!-- 4. واجهة النتيجة -->
     <div id="result-view" class="hidden">
         <h1>عيدكم مبارك! 🎉</h1>
         <p>مرحباً <strong id="giver-name"></strong>، الشخص اللي راح تهديه في العيد هو:</p>
         <div class="gift-box">
             <div class="target-name" id="receiver-name"></div>
         </div>
-        <p style="font-size: 13px; margin-top: 15px; color: #718096;">🔐 تم ربط بطاقتك بجهازك وبرقمك السري لضمان السرية.</p>
+        <p style="font-size: 13px; margin-top: 15px; color: #718096;">🤫 تذكر: لا تعلم أحد عشان تبقى مفاجأة ليوم العيد!</p>
     </div>
 </div>
 <script>
-    const firebaseConfig = {
-        databaseURL: "https://firebasedatabase.app"
-    };
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
-
-    let currentRecordId = null;
     let currentData = null;
     let allLinksMessage = "";
 
-    function getDeviceSignature() {
-        let sig = localStorage.getItem("eid_device_sig");
-        if (!sig) {
-            sig = "dev_" + Math.random().toString(36).substring(2, 12) + "_" + Date.now();
-            localStorage.setItem("eid_device_sig", sig);
+    // تشفير آمن للروابط (URL-Safe Base64) يمنع انكسار الرابط في واتساب تماماً
+    function safeEncode(str) {
+        const b64 = btoa(unescape(encodeURIComponent(str)));
+        return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function safeDecode(str) {
+        let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) {
+            b64 += '=';
         }
-        return sig;
+        return decodeURIComponent(escape(atob(b64)));
     }
 
     window.onload = function() {
         const urlParams = new URLSearchParams(window.location.search);
-        currentRecordId = urlParams.get("id");
+        const token = urlParams.get("g");
         
-        if (currentRecordId) {
-            document.getElementById("setup-view").classList.add("hidden");
-            document.getElementById("loading-view").classList.remove("hidden");
+        if (token) {
+            try {
+                currentData = JSON.parse(safeDecode(token));
+                document.getElementById("setup-view").classList.add("hidden");
 
-            db.ref("draws/" + currentRecordId).once("value").then(function(snapshot) {
-                document.getElementById("loading-view").classList.add("hidden");
-
-                if (!snapshot.exists()) {
-                    alert("الرابط غير موجود أو غير صحيح!");
-                    return;
-                }
-
-                currentData = snapshot.val();
-                const myDevice = getDeviceSignature();
-
-                // إذا تم تفعيل الرابط مسبقاً على جهاز مختلف
-                if (currentData.device && currentData.device !== "" && currentData.device !== myDevice) {
-                    document.getElementById("locked-device-view").classList.remove("hidden");
-                    document.getElementById("locked-owner-name").innerText = currentData.from;
-                    return;
-                }
-
-                // إذا تم تعيين رقم سري مسبقاً على نفس الجهاز
-                if (currentData.pin && currentData.pin !== "") {
+                const savedPin = localStorage.getItem("eid_lock_" + currentData.id);
+                if (savedPin) {
                     document.getElementById("verify-pin-view").classList.remove("hidden");
-                    document.getElementById("verify-giver-name").innerText = currentData.from;
+                    document.getElementById("verify-giver-name").innerText = currentData.f;
                 } else {
-                    // أول مرة يُفتح الرابط
                     document.getElementById("create-pin-view").classList.remove("hidden");
-                    document.getElementById("new-giver-name").innerText = currentData.from;
+                    document.getElementById("warn-giver-name").innerText = currentData.f;
+                    document.getElementById("new-giver-name").innerText = currentData.f;
                 }
-            }).catch(function(err) {
-                document.getElementById("loading-view").classList.add("hidden");
-                alert("حدث خطأ في الاتصال: " + err.message);
-            });
+            } catch (e) {
+                alert("الرابط غير صالح أو ناقص!");
+            }
         }
     };
 
@@ -236,29 +202,15 @@
             alert("الرجاء إدخال 4 أرقام صحيحة.");
             return;
         }
-
-        const btn = document.getElementById("save-pin-btn");
-        btn.disabled = true;
-        btn.innerText = "جاري القفل...";
-
-        const myDevice = getDeviceSignature();
-
-        db.ref("draws/" + currentRecordId).update({
-            pin: pin,
-            device: myDevice
-        }).then(function() {
-            document.getElementById("create-pin-view").classList.add("hidden");
-            showResult();
-        }).catch(function(err) {
-            alert("حدث خطأ أثناء الحفظ: " + err.message);
-            btn.disabled = false;
-            btn.innerText = "قفل البطاقة وفتح النتيجة";
-        });
+        localStorage.setItem("eid_lock_" + currentData.id, pin);
+        document.getElementById("create-pin-view").classList.add("hidden");
+        showResult();
     }
 
     function checkSavedPin() {
         const enteredPin = document.getElementById("verify-pin-input").value.trim();
-        if (enteredPin === currentData.pin) {
+        const savedPin = localStorage.getItem("eid_lock_" + currentData.id);
+        if (enteredPin === savedPin) {
             document.getElementById("verify-pin-view").classList.add("hidden");
             showResult();
         } else {
@@ -268,8 +220,8 @@
 
     function showResult() {
         document.getElementById("result-view").classList.remove("hidden");
-        document.getElementById("giver-name").innerText = currentData.from;
-        document.getElementById("receiver-name").innerText = currentData.to;
+        document.getElementById("giver-name").innerText = currentData.f;
+        document.getElementById("receiver-name").innerText = currentData.t;
     }
 
     function generateLinks() {
@@ -281,11 +233,7 @@
             return;
         }
 
-        const btn = document.getElementById("gen-btn");
-        btn.disabled = true;
-        btn.innerText = "جاري إنشاء وحفظ الروابط...";
-
-        // خلط الأسماء عشوائياً
+        // خلط الأسماء عشوائياً بطريقة Fisher-Yates
         for (let i = names.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             const temp = names[i];
@@ -293,87 +241,78 @@
             names[j] = temp;
         }
 
-        const batchData = {};
         const generatedList = [];
         const baseUrl = window.location.origin + window.location.pathname;
 
         for (let i = 0; i < names.length; i++) {
             const giver = names[i];
             const receiver = names[(i + 1) % names.length];
-            const shortId = "g" + Math.floor(100000 + Math.random() * 900000);
+            const uniqueId = Math.random().toString(36).substring(2, 9);
             
-            batchData["draws/" + shortId] = { 
-                from: giver, 
-                to: receiver,
-                pin: "",
-                device: ""
-            };
+            const payload = safeEncode(JSON.stringify({ 
+                f: giver, 
+                t: receiver, 
+                id: uniqueId
+            }));
             
             generatedList.push({
                 giver: giver,
-                link: baseUrl + "?id=" + shortId
+                link: baseUrl + "?g=" + payload
             });
         }
 
-        // ترتيب القائمة المعروضة أبجدياً لسهولة التوزيع
+        // ترتيب القائمة أبجدياً لسهولة البحث والنسخ
         generatedList.sort(function(a, b) {
             return a.giver.localeCompare(b.giver, "ar");
         });
 
-        db.ref().update(batchData).then(function() {
-            const container = document.getElementById("links-container");
-            container.innerHTML = "";
+        const container = document.getElementById("links-container");
+        container.innerHTML = "";
 
-            const copyAllBtn = document.createElement("button");
-            copyAllBtn.className = "group-btn";
-            copyAllBtn.innerText = "نسخ جميع الروابط للقروب دفعة واحدة 📋";
-            copyAllBtn.onclick = function() {
-                copyText(allLinksMessage, copyAllBtn, "تم نسخ القائمة كاملة ✓");
+        const copyAllBtn = document.createElement("button");
+        copyAllBtn.className = "group-btn";
+        copyAllBtn.innerText = "نسخ جميع الروابط للقروب دفعة واحدة 📋";
+        copyAllBtn.onclick = function() {
+            copyText(allLinksMessage, copyAllBtn, "تم نسخ القائمة كاملة ✓");
+        };
+        container.appendChild(copyAllBtn);
+
+        const note = document.createElement("p");
+        note.innerHTML = "<strong>أو انسخ رابط كل شخص بشكل منفصل:</strong>";
+        container.appendChild(note);
+
+        let groupLines = [
+            "عيدكم مبارك جميعاً 🌙✨",
+            "حانت لحظة الحسم في قرعة هدايا العيد! 🎁",
+            "كل شخص يدخل على رابطه فقط ويضع رقماً سرياً لقفل بطاقته:",
+            ""
+        ];
+
+        for (let i = 0; i < generatedList.length; i++) {
+            const item = generatedList[i];
+            const singleMsg = "عيدكم مبارك يا " + item.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (افتحه وضع رقماً سرياً خاصاً بك لقفل بطاقتك):\n" + item.link;
+            
+            groupLines.push("🎁 *" + item.giver + "*:\n" + item.link + "\n");
+
+            const card = document.createElement("div");
+            card.className = "link-card";
+            
+            const nameSpan = document.createElement("span");
+            nameSpan.innerHTML = "<strong>" + item.giver + "</strong>";
+            
+            const copyBtn = document.createElement("button");
+            copyBtn.className = "copy-btn";
+            copyBtn.innerText = "نسخ الرابط";
+            copyBtn.onclick = function() {
+                copyText(singleMsg, copyBtn, "تم النسخ ✓");
             };
-            container.appendChild(copyAllBtn);
 
-            const note = document.createElement("p");
-            note.innerHTML = "<strong>أو انسخ رابط كل شخص بشكل منفصل:</strong>";
-            container.appendChild(note);
+            card.appendChild(nameSpan);
+            card.appendChild(copyBtn);
+            container.appendChild(card);
+        }
 
-            let groupLines = [
-                "عيدكم مبارك جميعاً 🌙✨",
-                "حانت لحظة الحسم في قرعة هدايا العيد! 🎁",
-                "كل شخص يدخل على رابطه فقط ويضع رقماً سرياً لقفل بطاقته على جواله:",
-                ""
-            ];
-
-            for (let i = 0; i < generatedList.length; i++) {
-                const item = generatedList[i];
-                const singleMsg = "عيدكم مبارك يا " + item.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (افتحه وضع رقماً سرياً خاصاً بك لقفل بطاقتك):\n" + item.link;
-                
-                groupLines.push("🎁 *" + item.giver + "*:\n" + item.link + "\n");
-
-                const card = document.createElement("div");
-                card.className = "link-card";
-                
-                const nameSpan = document.createElement("span");
-                nameSpan.innerHTML = "<strong>" + item.giver + "</strong>";
-                
-                const copyBtn = document.createElement("button");
-                copyBtn.className = "copy-btn";
-                copyBtn.innerText = "نسخ الرابط";
-                copyBtn.onclick = function() {
-                    copyText(singleMsg, copyBtn, "تم النسخ ✓");
-                };
-
-                card.appendChild(nameSpan);
-                card.appendChild(copyBtn);
-                container.appendChild(card);
-            }
-
-            allLinksMessage = groupLines.join("\n");
-            btn.innerText = "تم إنشاء وحفظ الروابط بنجاح ✓";
-        }).catch(function(err) {
-            alert("حدث خطأ أثناء الحفظ: " + err.message);
-            btn.disabled = false;
-            btn.innerText = "إنشاء الروابط السرية";
-        });
+        allLinksMessage = groupLines.join("\n");
     }
 
     function copyText(text, btn, successLabel) {
