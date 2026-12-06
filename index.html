@@ -56,19 +56,6 @@
             font-weight: bold;
             margin-top: 6px;
         }
-        .main-btn:disabled { background-color: #a0aec0; cursor: not-allowed; }
-        .group-btn {
-            background-color: #3182ce;
-            color: white;
-            border: none;
-            padding: 11px 18px;
-            font-size: 15px;
-            border-radius: 10px;
-            cursor: pointer;
-            width: 100%;
-            font-weight: bold;
-            margin: 12px 0;
-        }
         .link-card {
             background: #edf2f7;
             padding: 12px 15px;
@@ -110,148 +97,131 @@
             font-size: 13px;
             margin-bottom: 12px;
         }
+        .expired-box {
+            background: #fff5f5;
+            border: 2px solid #feb2b2;
+            color: #c53030;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 15px;
+        }
         .hidden { display: none; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <!-- شاشة التحميل -->
-    <div id="loading-view" class="hidden">
-        <h1>جاري فحص القفل السحابي... ⏳</h1>
-        <p>لحظة واحدة من فضلك</p>
-    </div>
-
     <!-- 1. واجهة المنظم -->
     <div id="setup-view">
         <h1>قرعة هدايا العيد السرية 🎁</h1>
         <p>اكتب أسماء المشاركين (كل اسم في سطر):</p>
         <textarea id="names-input" placeholder="الراقي عبدالرحمن المفتي&#10;ملكة الديربي نبيلة آل الزرعه"></textarea>
-        <button class="main-btn" id="gen-btn" onclick="generateLinks()">إنشاء الروابط المحمية 🔒</button>
+        <button class="main-btn" onclick="generateLinks()">تجهيز قائمة القرعة ⚡</button>
         <div id="links-container" style="margin-top: 15px;"></div>
     </div>
 
-    <!-- 2. واجهة تعيين الرقم السري لأول مرة -->
+    <!-- 2. واجهة تعيين الرقم السري لأول مرة (خلال الـ 5 دقائق) -->
     <div id="create-pin-view" class="hidden">
         <h1>بطاقة سرية خاصة 🔒</h1>
         <div class="warning-box">
-            ⚠️ تنبيه: هذه البطاقة مخصصة لـ <strong id="warn-giver-name"></strong> فقط! بمجرد وضع رقم سري ستُقفل البطاقة نهائياً.
+            ⏳ تنبيه: الرابط صالح للتفعيل لمدة 5 دقائق فقط! ابتكر رقماً سرياً لقفل بطاقتك على جوالك للأبد.
         </div>
-        <p>أهلاً <strong id="new-giver-name"></strong>، ابتكر رقماً سرياً (من 4 أرقام) لقفل بطاقتك:</p>
+        <p>أهلاً <strong id="new-giver-name"></strong>، اختر رقماً سرياً (من 4 أرقام):</p>
         <input type="tel" id="new-pin-input" maxlength="4" placeholder="••••">
-        <button class="main-btn" id="save-pin-btn" onclick="saveNewPin()">قفل البطاقة وكشف النتيجة</button>
+        <button class="main-btn" onclick="saveNewPin()">قفل البطاقة وكشف النتيجة</button>
     </div>
 
-    <!-- 3. واجهة إدخال الرقم السري المحفوظ -->
+    <!-- 3. واجهة إدخال الرقم السري المحفوظ على جوال صاحبه -->
     <div id="verify-pin-view" class="hidden">
         <h1>البطاقة مقفلة برقم سري 🔐</h1>
-        <p>مرحباً <strong id="verify-giver-name"></strong>، تم قفل هذه البطاقة مسبقاً برقم سري. أدخل الرقم السري لفتحها:</p>
+        <p>مرحباً <strong id="verify-giver-name"></strong>، أدخل الرقم السري الذي اخترته مسبقاً لفتح البطاقة:</p>
         <input type="tel" id="verify-pin-input" maxlength="4" placeholder="••••">
         <button class="main-btn" onclick="checkSavedPin()">فتح البطاقة</button>
-        <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">❌ الرقم السري غير صحيح! لا يمكن فتح بطاقة شخص آخر.</p>
+        <p id="pin-error" style="color: #e53e3e; font-size: 14px; margin-top: 10px;" class="hidden">الرقم السري غير صحيح!</p>
     </div>
 
-    <!-- 4. واجهة النتيجة -->
+    <!-- 4. واجهة انتهاء صلاحية الرابط لأي متطفل -->
+    <div id="expired-view" class="hidden">
+        <h1>انتهت صلاحية التفعيل ⏳</h1>
+        <div class="expired-box">
+            <strong>عذراً، هذا الرابط انتهى مفعوله!</strong>
+            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">مضى أكثر من 5 دقائق على إرسال هذا الرابط، ولا يمكن فتحه من أي جهاز جديد لضمان السرية.</p>
+        </div>
+    </div>
+
+    <!-- 5. واجهة النتيجة -->
     <div id="result-view" class="hidden">
         <h1>عيدكم مبارك! 🎉</h1>
         <p>مرحباً <strong id="giver-name"></strong>، الشخص اللي راح تهديه في العيد هو:</p>
         <div class="gift-box">
             <div class="target-name" id="receiver-name"></div>
         </div>
-        <p style="font-size: 13px; margin-top: 15px; color: #718096;">🔐 بطاقتك مقفلة سحابياً برقمك السري؛ يمكنك العودة إليها في أي وقت بنفس الرقم.</p>
+        <p style="font-size: 13px; margin-top: 15px; color: #718096;">🔐 بطاقتك محفوظة ومقفلة على جوالك برقمك السري للعودة إليها في أي وقت.</p>
     </div>
 </div>
 <script>
-    const API_URL = "https://npoint.io";
-    let fullDatabase = {};
-    let currentUserId = null;
     let currentData = null;
-    let allLinksMessage = "";
+    const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
-    window.onload = async function() {
+    function safeEncode(str) {
+        const b64 = btoa(unescape(encodeURIComponent(str)));
+        return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function safeDecode(str) {
+        let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) {
+            b64 += '=';
+        }
+        return decodeURIComponent(escape(atob(b64)));
+    }
+
+    window.onload = function() {
         const urlParams = new URLSearchParams(window.location.search);
-        currentUserId = urlParams.get("u");
+        const token = urlParams.get("g");
         
-        if (currentUserId) {
-            document.getElementById("setup-view").classList.add("hidden");
-            document.getElementById("loading-view").classList.remove("hidden");
-
+        if (token) {
             try {
-                const res = await fetch(API_URL + "?t=" + Date.now());
-                if (!res.ok) throw new Error("خطأ في السيرفر");
-                fullDatabase = await res.json();
-                
-                document.getElementById("loading-view").classList.add("hidden");
+                currentData = JSON.parse(safeDecode(token));
+                document.getElementById("setup-view").classList.add("hidden");
 
-                if (!fullDatabase || !fullDatabase.users || !fullDatabase.users[currentUserId]) {
-                    alert("الرابط غير صالح أو تم إنشاء قرعة جديدة!");
+                // 1. التحقق أولاً: هل سبق لصاحب الجوال تفعيل البطاقة ووضع رقم سري؟
+                const savedPin = localStorage.getItem("eid_lock_" + currentData.id);
+                if (savedPin) {
+                    document.getElementById("verify-pin-view").classList.remove("hidden");
+                    document.getElementById("verify-giver-name").innerText = currentData.f;
                     return;
                 }
 
-                currentData = fullDatabase.users[currentUserId];
-
-                // التحقق من السيرفر: هل تم قفل البطاقة برقم سري مسبقاً؟
-                if (currentData.pin && currentData.pin !== "") {
-                    document.getElementById("verify-pin-view").classList.remove("hidden");
-                    document.getElementById("verify-giver-name").innerText = currentData.f;
+                // 2. إذا لم تكن مفعلة على هذا الجوال، نفحص هل انتهت الـ 5 دقائق منذ لحظة النسخ؟
+                const now = Date.now();
+                if (now - currentData.ts > FIVE_MINUTES_MS) {
+                    document.getElementById("expired-view").classList.remove("hidden");
                 } else {
                     document.getElementById("create-pin-view").classList.remove("hidden");
-                    document.getElementById("warn-giver-name").innerText = currentData.f;
                     document.getElementById("new-giver-name").innerText = currentData.f;
                 }
             } catch (e) {
-                document.getElementById("loading-view").classList.add("hidden");
-                alert("تعذر الاتصال بالسيرفر، تأكد من شبكة الإنترنت وحاول مرة أخرى.");
+                alert("الرابط غير صالح!");
             }
         }
     };
 
-    async function saveNewPin() {
+    function saveNewPin() {
         const pin = document.getElementById("new-pin-input").value.trim();
         if (pin.length < 4 || isNaN(pin)) {
             alert("الرجاء إدخال 4 أرقام صحيحة.");
             return;
         }
-
-        const btn = document.getElementById("save-pin-btn");
-        btn.disabled = true;
-        btn.innerText = "جاري القفل السحابي...";
-
-        try {
-            // جلب أحدث نسخة من قاعدة البيانات قبل التعديل لضمان عدم مسح أرقام الآخرين
-            const latestRes = await fetch(API_URL + "?t=" + Date.now());
-            const latestDb = await latestRes.json();
-
-            // التأكد مرة أخرى أن شخصاً آخر لم يسبقك لقفل البطاقة في نفس اللحظة
-            if (latestDb.users[currentUserId].pin && latestDb.users[currentUserId].pin !== "") {
-                alert("عذراً! تم قفل هذه البطاقة للتو من جهاز آخر.");
-                location.reload();
-                return;
-            }
-
-            latestDb.users[currentUserId].pin = pin;
-
-            const saveRes = await fetch(API_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(latestDb)
-            });
-
-            if (!saveRes.ok) throw new Error("فشل الحفظ");
-
-            currentData.pin = pin;
-            document.getElementById("create-pin-view").classList.add("hidden");
-            showResult();
-        } catch (e) {
-            alert("حدث خطأ أثناء القفل، حاول مرة أخرى.");
-            btn.disabled = false;
-            btn.innerText = "قفل البطاقة وكشف النتيجة";
-        }
+        localStorage.setItem("eid_lock_" + currentData.id, pin);
+        document.getElementById("create-pin-view").classList.add("hidden");
+        showResult();
     }
 
     function checkSavedPin() {
         const enteredPin = document.getElementById("verify-pin-input").value.trim();
-        if (enteredPin === currentData.pin) {
+        const savedPin = localStorage.getItem("eid_lock_" + currentData.id);
+        if (enteredPin === savedPin) {
             document.getElementById("verify-pin-view").classList.add("hidden");
             showResult();
         } else {
@@ -265,7 +235,7 @@
         document.getElementById("receiver-name").innerText = currentData.t;
     }
 
-    async function generateLinks() {
+    function generateLinks() {
         const rawText = document.getElementById("names-input").value;
         let names = rawText.split("\n").map(function(n) { return n.trim(); }).filter(function(n) { return n !== ""; });
 
@@ -274,10 +244,7 @@
             return;
         }
 
-        const btn = document.getElementById("gen-btn");
-        btn.disabled = true;
-        btn.innerText = "جاري الحفظ في السيرفر...";
-
+        // خلط الأسماء عشوائياً
         for (let i = names.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             const temp = names[i];
@@ -285,109 +252,62 @@
             names[j] = temp;
         }
 
-        const usersMap = {};
-        const generatedList = [];
-        const baseUrl = window.location.origin + window.location.pathname;
-
+        const pairs = [];
         for (let i = 0; i < names.length; i++) {
-            const giver = names[i];
-            const receiver = names[(i + 1) % names.length];
-            const userId = "u" + (i + 1) + "_" + Math.floor(1000 + Math.random() * 9000);
-            
-            usersMap[userId] = {
-                f: giver,
-                t: receiver,
-                pin: ""
-            };
-            
-            generatedList.push({
-                giver: giver,
-                link: baseUrl + "?u=" + userId
+            pairs.push({
+                giver: names[i],
+                receiver: names[(i + 1) % names.length],
+                id: Math.random().toString(36).substring(2, 9)
             });
         }
 
-        generatedList.sort(function(a, b) {
+        // ترتيب القائمة أبجدياً ليسهل عليكِ إيجاد الشخص عند تواجده في واتساب
+        pairs.sort(function(a, b) {
             return a.giver.localeCompare(b.giver, "ar");
         });
 
-        try {
-            const res = await fetch(API_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    updatedAt: new Date().toISOString(),
-                    users: usersMap
-                })
-            });
+        const container = document.getElementById("links-container");
+        container.innerHTML = "<p><strong>اضغطي (نسخ الرابط) بجانب الشخص المتواجد ليبدأ عداد الـ 5 دقائق له:</strong></p>";
 
-            if (!res.ok) throw new Error("رمز الخطأ: " + res.status);
+        const baseUrl = window.location.origin + window.location.pathname;
 
-            const container = document.getElementById("links-container");
-            container.innerHTML = "";
+        for (let i = 0; i < pairs.length; i++) {
+            const pair = pairs[i];
 
-            const copyAllBtn = document.createElement("button");
-            copyAllBtn.className = "group-btn";
-            copyAllBtn.innerText = "نسخ جميع الروابط للقروب دفعة واحدة 📋";
-            copyAllBtn.onclick = function() {
-                copyText(allLinksMessage, copyAllBtn, "تم نسخ القائمة كاملة ✓");
+            const card = document.createElement("div");
+            card.className = "link-card";
+            
+            const nameSpan = document.createElement("span");
+            nameSpan.innerHTML = "<strong>" + pair.giver + "</strong>";
+            
+            const copyBtn = document.createElement("button");
+            copyBtn.className = "copy-btn";
+            copyBtn.innerText = "نسخ الرابط (5 دقائق)";
+            copyBtn.onclick = function() {
+                // توليد الرابط وتوقيت الـ 5 دقائق في اللحظة التي تضغطين فيها على زر النسخ!
+                const payload = safeEncode(JSON.stringify({
+                    f: pair.giver,
+                    t: pair.receiver,
+                    id: pair.id,
+                    ts: Date.now()
+                }));
+                const freshLink = baseUrl + "?g=" + payload;
+                const msg = "عيدكم مبارك يا " + pair.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (صالح لمدة 5 دقائق فقط، افتحه وضع رقماً سرياً لقفل بطاقتك):\n" + freshLink;
+                
+                navigator.clipboard.writeText(msg).then(function() {
+                    copyBtn.innerText = "تم النسخ (بدأ الوقت ✓)";
+                    copyBtn.style.backgroundColor = "#38a169";
+                    setTimeout(function() {
+                        copyBtn.innerText = "إعادة نسخ (5 دقائق جديدة)";
+                        copyBtn.style.backgroundColor = "#2c7a7b";
+                    }, 3000);
+                });
             };
-            container.appendChild(copyAllBtn);
 
-            const note = document.createElement("p");
-            note.innerHTML = "<strong>أو انسخ رابط كل شخص بشكل منفصل:</strong>";
-            container.appendChild(note);
-
-            let groupLines = [
-                "عيدكم مبارك جميعاً 🌙✨",
-                "حانت لحظة الحسم في قرعة هدايا العيد! 🎁",
-                "كل شخص يدخل على رابطه فقط ويضع رقماً سرياً لقفل بطاقته:",
-                ""
-            ];
-
-            for (let i = 0; i < generatedList.length; i++) {
-                const item = generatedList[i];
-                const singleMsg = "عيدكم مبارك يا " + item.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (افتحه وضع رقماً سرياً خاصاً بك لقفل بطاقتك):\n" + item.link;
-                
-                groupLines.push("🎁 *" + item.giver + "*:\n" + item.link + "\n");
-
-                const card = document.createElement("div");
-                card.className = "link-card";
-                
-                const nameSpan = document.createElement("span");
-                nameSpan.innerHTML = "<strong>" + item.giver + "</strong>";
-                
-                const copyBtn = document.createElement("button");
-                copyBtn.className = "copy-btn";
-                copyBtn.innerText = "نسخ الرابط";
-                copyBtn.onclick = function() {
-                    copyText(singleMsg, copyBtn, "تم النسخ ✓");
-                };
-
-                card.appendChild(nameSpan);
-                card.appendChild(copyBtn);
-                container.appendChild(card);
-            }
-
-            allLinksMessage = groupLines.join("\n");
-            btn.innerText = "تم إنشاء وحفظ الروابط المحمية ✓";
-        } catch (e) {
-            alert("تعذر الحفظ: " + e.message);
-            btn.disabled = false;
-            btn.innerText = "إنشاء الروابط المحمية 🔒";
+            card.appendChild(nameSpan);
+            card.appendChild(copyBtn);
+            container.appendChild(card);
         }
-    }
-
-    function copyText(text, btn, successLabel) {
-        navigator.clipboard.writeText(text).then(function() {
-            const originalText = btn.innerText;
-            const originalColor = btn.style.backgroundColor;
-            btn.innerText = successLabel;
-            btn.style.backgroundColor = "#38a169";
-            setTimeout(function() {
-                btn.innerText = originalText;
-                btn.style.backgroundColor = originalColor;
-            }, 2000);
-        });
     }
 </script>
 
