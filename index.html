@@ -27,7 +27,7 @@
         }
         h1 { color: #2c7a7b; margin-bottom: 8px; font-size: 23px; }
         p { color: #666; font-size: 14px; line-height: 1.6; }
-        textarea, input[type="tel"] {
+        textarea, input[type="tel"], input[type="text"] {
             width: 100%;
             padding: 12px;
             border: 2px solid #e2e8f0;
@@ -56,6 +56,44 @@
             font-weight: bold;
             margin-top: 6px;
         }
+        .add-box {
+            background: #f7fafc;
+            border: 1px solid #cbd5e0;
+            padding: 14px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+        .add-row {
+            display: flex;
+            gap: 8px;
+        }
+        .add-row input {
+            margin: 0;
+            padding: 10px;
+            font-size: 15px;
+        }
+        .add-btn {
+            background-color: #3182ce;
+            color: white;
+            border: none;
+            padding: 0 16px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .reset-btn {
+            background-color: transparent;
+            color: #e53e3e;
+            border: 1px solid #feb2b2;
+            padding: 10px 16px;
+            font-size: 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 18px;
+            font-weight: bold;
+        }
         .link-card {
             background: #edf2f7;
             padding: 12px 15px;
@@ -67,8 +105,8 @@
         }
         .copy-btn {
             border: none;
-            padding: 8px 16px;
-            font-size: 14px;
+            padding: 8px 14px;
+            font-size: 13px;
             border-radius: 8px;
             background-color: #2c7a7b;
             color: white;
@@ -111,13 +149,32 @@
 <body>
 
 <div class="container">
-    <!-- 1. واجهة المنظم -->
+    <!-- 1. واجهة المنظم (إدخال الأسماء لأول مرة) -->
     <div id="setup-view">
         <h1>قرعة هدايا العيد السرية 🎁</h1>
         <p>اكتب أسماء المشاركين (كل اسم في سطر):</p>
         <textarea id="names-input" placeholder="الراقي عبدالرحمن المفتي&#10;ملكة الديربي نبيلة آل الزرعه"></textarea>
-        <button class="main-btn" onclick="generateLinks()">تجهيز قائمة القرعة ⚡</button>
-        <div id="links-container" style="margin-top: 15px;"></div>
+        <button class="main-btn" onclick="generateLinks()">تجهيز وحفظ قائمة القرعة ⚡</button>
+    </div>
+
+    <!-- 1.5 واجهة القائمة المحفوظة للمنظم -->
+    <div id="saved-list-view" class="hidden">
+        <h1>قائمة القرعة المحفوظة 📋</h1>
+        <p>القائمة محفوظة في جوالك ولن تتغير عند التحديث. اضغطي (نسخ) بجانب الشخص المتواجد ليبدأ عداد الـ 5 دقائق له:</p>
+        
+        <div id="links-container" style="margin-top: 12px;"></div>
+
+        <!-- خانة إضافة مشارك جديد -->
+        <div class="add-box">
+            <p style="margin: 0 0 8px 0; font-weight: bold; color: #2d3748;">➕ إضافة مشارك جديد للقائمة:</p>
+            <div class="add-row">
+                <input type="text" id="new-member-input" placeholder="اكتب اللقب والاسم هنا...">
+                <button class="add-btn" onclick="addNewParticipant()">إضافة</button>
+            </div>
+        </div>
+
+        <!-- زر بدء قرعة جديدة -->
+        <button class="reset-btn" onclick="resetDraw()">🗑️ مسح القائمة وبدء قرعة جديدة</button>
     </div>
 
     <!-- 2. واجهة تعيين الرقم السري لأول مرة (خلال الـ 5 دقائق) -->
@@ -161,7 +218,9 @@
 </div>
 <script>
     let currentData = null;
+    let savedPairs = [];
     const FIVE_MINUTES_MS = 5 * 60 * 1000;
+    const STORAGE_KEY = "eid_saved_draw_2027";
 
     function safeEncode(str) {
         const b64 = btoa(unescape(encodeURIComponent(str)));
@@ -180,12 +239,12 @@
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get("g");
         
+        // 1. إذا كان الرابط يخص عضواً (يحتوي على ?g=)
         if (token) {
             try {
                 currentData = JSON.parse(safeDecode(token));
                 document.getElementById("setup-view").classList.add("hidden");
 
-                // 1. التحقق أولاً: هل سبق لصاحب الجوال تفعيل البطاقة ووضع رقم سري؟
                 const savedPin = localStorage.getItem("eid_lock_" + currentData.id);
                 if (savedPin) {
                     document.getElementById("verify-pin-view").classList.remove("hidden");
@@ -193,7 +252,6 @@
                     return;
                 }
 
-                // 2. إذا لم تكن مفعلة على هذا الجوال، نفحص هل انتهت الـ 5 دقائق منذ لحظة النسخ؟
                 const now = Date.now();
                 if (now - currentData.ts > FIVE_MINUTES_MS) {
                     document.getElementById("expired-view").classList.remove("hidden");
@@ -203,6 +261,20 @@
                 }
             } catch (e) {
                 alert("الرابط غير صالح!");
+            }
+            return;
+        }
+
+        // 2. إذا كانت الصفحة الرئيسية للمنظم: فحص هل توجد قرعة محفوظة مسبقاً؟
+        const storedDraw = localStorage.getItem(STORAGE_KEY);
+        if (storedDraw) {
+            try {
+                savedPairs = JSON.parse(storedDraw);
+                if (savedPairs && savedPairs.length >= 3) {
+                    renderSavedList();
+                }
+            } catch (e) {
+                localStorage.removeItem(STORAGE_KEY);
             }
         }
     };
@@ -252,39 +324,101 @@
             names[j] = temp;
         }
 
-        const pairs = [];
+        savedPairs = [];
         for (let i = 0; i < names.length; i++) {
-            pairs.push({
+            savedPairs.push({
                 giver: names[i],
                 receiver: names[(i + 1) % names.length],
-                id: Math.random().toString(36).substring(2, 9)
+                id: Math.random().toString(36).substring(2, 9),
+                sent: false
             });
         }
 
-        // ترتيب القائمة أبجدياً ليسهل عليكِ إيجاد الشخص عند تواجده في واتساب
-        pairs.sort(function(a, b) {
+        saveToStorage();
+        renderSavedList();
+    }
+
+    function addNewParticipant() {
+        const input = document.getElementById("new-member-input");
+        const newName = input.value.trim();
+        if (!newName) {
+            alert("الرجاء كتابة اسم المشارك الجديد.");
+            return;
+        }
+
+        // إدراج المشارك الجديد في حلقة التوزيع بأقل تأثير ممكن (تعديل شخص واحد فقط)
+        // يفضل اختيار شخص لم يُرسل له الرابط بعد إن وجد
+        let targetIndex = savedPairs.findIndex(function(p) { return !p.sent; });
+        if (targetIndex === -1) {
+            targetIndex = Math.floor(Math.random() * savedPairs.length);
+        }
+
+        const affectedPerson = savedPairs[targetIndex];
+        const oldReceiver = affectedPerson.receiver;
+
+        // الشخص المتأثر يهدي العضو الجديد، والعضو الجديد يهدي الشخص الذي كان مع الشخص المتأثر
+        affectedPerson.receiver = newName;
+        affectedPerson.id = Math.random().toString(36).substring(2, 9); // تحديث معرفه لتوليد رابط جديد له
+
+        savedPairs.push({
+            giver: newName,
+            receiver: oldReceiver,
+            id: Math.random().toString(36).substring(2, 9),
+            sent: false
+        });
+
+        input.value = "";
+        saveToStorage();
+        renderSavedList();
+
+        alert("تمت إضافة (" + newName + ") بنجاح!\n\n⚠️ تنبيه مهم: يرجى إعادة نسخ وإرسال الرابط لـ (" + affectedPerson.giver + ") لأن هديته تغيرت ليشمل العضو الجديد.");
+    }
+
+    function resetDraw() {
+        const confirmReset = confirm("هل أنتِ متأكدة من مسح القائمة الحالية وبدء قرعة جديدة؟\n(سيتم مسح التوزيع الحالي من جوالك)");
+        if (confirmReset) {
+            localStorage.removeItem(STORAGE_KEY);
+            savedPairs = [];
+            document.getElementById("saved-list-view").classList.add("hidden");
+            document.getElementById("setup-view").classList.remove("hidden");
+            document.getElementById("names-input").value = "";
+        }
+    }
+
+    function saveToStorage() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPairs));
+    }
+
+    function renderSavedList() {
+        document.getElementById("setup-view").classList.add("hidden");
+        document.getElementById("saved-list-view").classList.remove("hidden");
+
+        // ترتيب نسخة للعرض أبجدياً دون تغيير مصفوفة الحلقة الأصلية
+        const displayList = savedPairs.slice().sort(function(a, b) {
             return a.giver.localeCompare(b.giver, "ar");
         });
 
         const container = document.getElementById("links-container");
-        container.innerHTML = "<p><strong>اضغطي (نسخ الرابط) بجانب الشخص المتواجد ليبدأ عداد الـ 5 دقائق له:</strong></p>";
-
+        container.innerHTML = "";
         const baseUrl = window.location.origin + window.location.pathname;
 
-        for (let i = 0; i < pairs.length; i++) {
-            const pair = pairs[i];
+        for (let i = 0; i < displayList.length; i++) {
+            const pair = displayList[i];
 
             const card = document.createElement("div");
             card.className = "link-card";
             
             const nameSpan = document.createElement("span");
-            nameSpan.innerHTML = "<strong>" + pair.giver + "</strong>";
+            nameSpan.innerHTML = (pair.sent ? "✅ " : "") + "<strong>" + pair.giver + "</strong>";
             
             const copyBtn = document.createElement("button");
             copyBtn.className = "copy-btn";
-            copyBtn.innerText = "نسخ الرابط (5 دقائق)";
+            copyBtn.innerText = pair.sent ? "إعادة نسخ (5 د)" : "نسخ الرابط (5 د)";
+            if (pair.sent) {
+                copyBtn.style.backgroundColor = "#4a5568";
+            }
+
             copyBtn.onclick = function() {
-                // توليد الرابط وتوقيت الـ 5 دقائق في اللحظة التي تضغطين فيها على زر النسخ!
                 const payload = safeEncode(JSON.stringify({
                     f: pair.giver,
                     t: pair.receiver,
@@ -295,12 +429,19 @@
                 const msg = "عيدكم مبارك يا " + pair.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (صالح لمدة 5 دقائق فقط، افتحه وضع رقماً سرياً لقفل بطاقتك):\n" + freshLink;
                 
                 navigator.clipboard.writeText(msg).then(function() {
-                    copyBtn.innerText = "تم النسخ (بدأ الوقت ✓)";
+                    // تعليم الشخص بأنه تم إرسال رابطه وحفظ الحالة
+                    const originalObj = savedPairs.find(function(p) { return p.giver === pair.giver; });
+                    if (originalObj) {
+                        originalObj.sent = true;
+                        saveToStorage();
+                    }
+                    nameSpan.innerHTML = "✅ <strong>" + pair.giver + "</strong>";
+                    copyBtn.innerText = "تم النسخ ✓";
                     copyBtn.style.backgroundColor = "#38a169";
                     setTimeout(function() {
-                        copyBtn.innerText = "إعادة نسخ (5 دقائق جديدة)";
-                        copyBtn.style.backgroundColor = "#2c7a7b";
-                    }, 3000);
+                        copyBtn.innerText = "إعادة نسخ (5 د)";
+                        copyBtn.style.backgroundColor = "#4a5568";
+                    }, 2500);
                 });
             };
 
