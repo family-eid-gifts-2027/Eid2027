@@ -153,7 +153,7 @@
 <body>
 
 <div class="container">
-    <!-- 1. واجهة المنظم (إدخال الأسماء لأول مرة) -->
+    <!-- 1. واجهة المنظم -->
     <div id="setup-view">
         <h1>قرعة هدايا العيد السرية 🎁</h1>
         <p>اكتب أسماء المشاركين (كل اسم في سطر):</p>
@@ -164,7 +164,7 @@
     <!-- 1.5 واجهة القائمة المحفوظة للمنظم -->
     <div id="saved-list-view" class="hidden">
         <h1>قائمة القرعة المحفوظة 📋</h1>
-        <p>القائمة محفوظة في جوالك. اضغطي (نسخ) بجانب الشخص المتواجد ليبدأ عداد الـ 3 دقائق له (يُنسخ لمرة واحدة فقط):</p>
+        <p>القائمة محفوظة في جوالك ولن تتغير عند التحديث. اضغطي (نسخ) بجانب الشخص المتواجد ليبدأ عداد الـ 5 دقائق له (يُنسخ لمرة واحدة فقط):</p>
         
         <div id="links-container" style="margin-top: 12px;"></div>
 
@@ -181,11 +181,11 @@
         <button class="reset-btn" onclick="resetDraw()">🗑️ مسح القائمة وبدء قرعة جديدة</button>
     </div>
 
-    <!-- 2. واجهة تعيين الرقم السري لأول مرة (خلال الـ 3 دقائق) -->
+    <!-- 2. واجهة تعيين الرقم السري لأول مرة (خلال الـ 5 دقائق) -->
     <div id="create-pin-view" class="hidden">
         <h1>بطاقة سرية خاصة 🔒</h1>
         <div class="warning-box">
-            ⏳ تنبيه: الرابط صالح للتفعيل لمدة 3 دقائق فقط! ابتكر رقماً سرياً لقفل بطاقتك على جوالك للأبد.
+            ⏳ تنبيه: الرابط صالح للتفعيل لمدة 5 دقائق فقط! ابتكر رقماً سرياً لقفل بطاقتك على جوالك للأبد.
         </div>
         <p>أهلاً <strong id="new-giver-name"></strong>، اختر رقماً سرياً (من 4 أرقام):</p>
         <input type="tel" id="new-pin-input" maxlength="4" placeholder="••••">
@@ -206,7 +206,7 @@
         <h1>انتهت صلاحية التفعيل ⏳</h1>
         <div class="expired-box">
             <strong>عذراً، هذا الرابط انتهى مفعوله!</strong>
-            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">مضى أكثر من 3 دقائق على إرسال هذا الرابط، ولا يمكن فتحه من أي جهاز جديد لضمان السرية.</p>
+            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">مضى أكثر من 5 دقائق على إرسال هذا الرابط، ولا يمكن فتحه من أي جهاز جديد لضمان السرية.</p>
         </div>
     </div>
 
@@ -223,12 +223,11 @@
 <script>
     let currentData = null;
     let savedPairs = [];
-    const THREE_MINUTES_MS = 3 * 60 * 1000;
+    const FIVE_MINUTES_MS = 5 * 60 * 1000;
     const STORAGE_KEY = "eid_saved_draw_2027";
 
-    // دالة ذكية للتمييز بين المؤنث والمذكر
     function isFemaleName(fullName) {
-        const femaleKeywords = [
+        const femaleList = [
             "ملكة", "أميرة", "اميرة", "نجمة", "أسطورة", "اسطورة", "سيدة", "بطلة", "كابتنة",
             "منى", "نبيلة", "سلمى", "هدى", "ندى", "زينب", "مريم", "هند", "ريم", "شهد",
             "أمل", "امل", "نوف", "سعاد", "عبير", "شروق", "خلود", "أروى", "اروى", "رنا",
@@ -239,13 +238,11 @@
             "إيمان", "ايمان", "حنان", "آمنة", "امنه", "أسماء", "اسماء", "رغد", "جود",
             "تالا", "لانا", "يارا", "دانا", "ديما", "روان", "بيان", "ملاك", "رحمة", "رحمه"
         ];
-        
-        const words = fullName.trim().split(/\s+/);
+        const words = fullName.trim().split(" ");
         for (let i = 0; i < words.length; i++) {
             const w = words[i];
-            if (femaleKeywords.includes(w)) return true;
-            // إذا انتهت الكلمة الأولى أو الثانية بتاء مربوطة (ولم تكن لقب عائلة مسبوق بـ آل)
-            if (i <= 1 && w.endsWith("ة") && w !== "الزعامة" && w !== "القيادة" && w !== "الهيبة") {
+            if (femaleList.indexOf(w) !== -1) return true;
+            if (i <= 1 && w.slice(-1) === "ة" && w !== "الزعامة" && w !== "القيادة" && w !== "الهيبة") {
                 return true;
             }
         }
@@ -282,7 +279,7 @@
                 }
 
                 const now = Date.now();
-                if (now - currentData.ts > THREE_MINUTES_MS) {
+                if (now - currentData.ts > FIVE_MINUTES_MS) {
                     document.getElementById("expired-view").classList.remove("hidden");
                 } else {
                     document.getElementById("create-pin-view").classList.remove("hidden");
@@ -442,7 +439,7 @@
                 copyBtn.innerText = "تم الإرسال 🔒";
                 copyBtn.disabled = true;
             } else {
-                copyBtn.innerText = "نسخ الرابط (3 د)";
+                copyBtn.innerText = "نسخ الرابط (5 د)";
                 copyBtn.onclick = function() {
                     const payload = safeEncode(JSON.stringify({
                         f: pair.giver,
@@ -456,7 +453,7 @@
                     const readyWord = female ? "مستعدة" : "مستعد";
                     const fastWord = female ? "سريعة" : "سريع";
                     
-                    const msg = pair.giver + " " + readyWord + " تشتري الهدية 🎁🎉 هذا رابطك السري لقرعة هدايا العيد خليك " + fastWord + " ⏳️⚡️ ( الرابط صالح لمدة ٣ دقائق فقط )\n" + freshLink;
+                    const msg = pair.giver + " " + readyWord + " تشتري الهدية 🎁🎉 هذا رابطك السري لقرعة هدايا العيد خليك " + fastWord + " ⏳️⚡️ ( الرابط صالح لمدة ٥ دقائق فقط )\n" + freshLink;
                     
                     navigator.clipboard.writeText(msg).then(function() {
                         const originalObj = savedPairs.find(function(p) { return p.giver === pair.giver; });
@@ -468,3 +465,9 @@
                         copyBtn.innerText = "تم الإرسال 🔒";
                         copyBtn.disabled = true;
                     });
+                };
+            }
+
+            card.appendChild(nameSpan);
+            card.appendChild(copyBtn);
+            container.appendChild(card);
