@@ -383,12 +383,35 @@
                 var span = document.createElement("span");
                 span.innerHTML = (pair.sent ? "✅ " : "") + "<strong>" + pair.giver + "</strong>";
                 
+                var actionsDiv = document.createElement("div");
+                actionsDiv.style.display = "flex";
+                actionsDiv.style.gap = "6px";
+
                 var btn = document.createElement("button");
                 btn.className = "copy-btn";
                 
                 if (pair.sent) {
                     btn.innerText = "تم الإرسال 🔒";
                     btn.disabled = true;
+
+                    var unlockBtn = document.createElement("button");
+                    unlockBtn.innerText = "🔄";
+                    unlockBtn.style.border = "none";
+                    unlockBtn.style.background = "#e2e8f0";
+                    unlockBtn.style.borderRadius = "8px";
+                    unlockBtn.style.padding = "6px 10px";
+                    unlockBtn.style.cursor = "pointer";
+                    unlockBtn.onclick = function() {
+                        if (confirm("هل تأخّر (" + pair.giver + ") عن الـ 5 دقائق وتودين فتح القفل لإرسال رابط جديد له؟")) {
+                            for (var m = 0; m < savedPairs.length; m++) {
+                                if (savedPairs[m].giver === pair.giver) savedPairs[m].sent = false;
+                            }
+                            localStorage.setItem(KEY, JSON.stringify(savedPairs));
+                            renderSavedList();
+                        }
+                    };
+                    actionsDiv.appendChild(btn);
+                    actionsDiv.appendChild(unlockBtn);
                 } else {
                     btn.innerText = "نسخ الرابط (5 د)";
                     btn.onclick = function() {
@@ -407,18 +430,14 @@
                                 if (savedPairs[m].giver === pair.giver) savedPairs[m].sent = true;
                             }
                             localStorage.setItem(KEY, JSON.stringify(savedPairs));
-                            span.innerHTML = "✅ <strong>" + pair.giver + "</strong>";
-                            btn.innerText = "تم الإرسال 🔒";
-                            btn.disabled = true;
+                            renderSavedList();
                         });
                     };
+                    actionsDiv.appendChild(btn);
                 }
+
                 card.appendChild(span);
-                card.appendChild(btn);
+                card.appendChild(actionsDiv);
                 container.appendChild(card);
             })(list[i]);
         }
-    }
-</script>
-</body>
-</html>
