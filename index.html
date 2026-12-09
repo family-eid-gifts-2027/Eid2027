@@ -212,8 +212,8 @@
 
     <!-- 5. واجهة النتيجة -->
     <div id="result-view" class="hidden">
-        <h1>عيدكم مبارك! 🎉</h1>
-        <p>مرحباً <strong id="giver-name"></strong>، الشخص اللي راح تهديه في العيد هو:</p>
+        <h1>انكشف السر! 🎁🎉</h1>
+        <p>مرحباً <strong id="giver-name"></strong>، الشخص المحظوظ اللي راح تهديه في العيد هو:</p>
         <div class="gift-box">
             <div class="target-name" id="receiver-name"></div>
         </div>
@@ -225,6 +225,32 @@
     let savedPairs = [];
     const THREE_MINUTES_MS = 3 * 60 * 1000;
     const STORAGE_KEY = "eid_saved_draw_2027";
+
+    // دالة ذكية للتمييز بين المؤنث والمذكر
+    function isFemaleName(fullName) {
+        const femaleKeywords = [
+            "ملكة", "أميرة", "اميرة", "نجمة", "أسطورة", "اسطورة", "سيدة", "بطلة", "كابتنة",
+            "منى", "نبيلة", "سلمى", "هدى", "ندى", "زينب", "مريم", "هند", "ريم", "شهد",
+            "أمل", "امل", "نوف", "سعاد", "عبير", "شروق", "خلود", "أروى", "اروى", "رنا",
+            "لمى", "سارة", "ساره", "نورة", "نوره", "فاطمة", "فاطمه", "عائشة", "عائشه",
+            "خديجة", "خديجه", "حصة", "حصه", "مها", "ليلى", "ريهام", "دلال", "نجلاء",
+            "غادة", "غاده", "هيفاء", "العنود", "الجوهرة", "البندري", "موضي", "لولوة",
+            "جواهر", "منيرة", "منيره", "لطيفة", "لطيفه", "بدرية", "بدريه", "نوال", "وداد",
+            "إيمان", "ايمان", "حنان", "آمنة", "امنه", "أسماء", "اسماء", "رغد", "جود",
+            "تالا", "لانا", "يارا", "دانا", "ديما", "روان", "بيان", "ملاك", "رحمة", "رحمه"
+        ];
+        
+        const words = fullName.trim().split(/\s+/);
+        for (let i = 0; i < words.length; i++) {
+            const w = words[i];
+            if (femaleKeywords.includes(w)) return true;
+            // إذا انتهت الكلمة الأولى أو الثانية بتاء مربوطة (ولم تكن لقب عائلة مسبوق بـ آل)
+            if (i <= 1 && w.endsWith("ة") && w !== "الزعامة" && w !== "القيادة" && w !== "الهيبة") {
+                return true;
+            }
+        }
+        return false;
+    }
 
     function safeEncode(str) {
         const b64 = btoa(unescape(encodeURIComponent(str)));
@@ -425,7 +451,12 @@
                         ts: Date.now()
                     }));
                     const freshLink = baseUrl + "?g=" + payload;
-                    const msg = "عيدكم مبارك يا " + pair.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (صالح لمدة 3 دقائق فقط، افتحه وضع رقماً سرياً لقفل بطاقتك):\n" + freshLink;
+                    
+                    const female = isFemaleName(pair.giver);
+                    const readyWord = female ? "مستعدة" : "مستعد";
+                    const fastWord = female ? "سريعة" : "سريع";
+                    
+                    const msg = pair.giver + " " + readyWord + " تشتري الهدية 🎁🎉 هذا رابطك السري لقرعة هدايا العيد خليك " + fastWord + " ⏳️⚡️ ( الرابط صالح لمدة ٣ دقائق فقط )\n" + freshLink;
                     
                     navigator.clipboard.writeText(msg).then(function() {
                         const originalObj = savedPairs.find(function(p) { return p.giver === pair.giver; });
@@ -437,15 +468,3 @@
                         copyBtn.innerText = "تم الإرسال 🔒";
                         copyBtn.disabled = true;
                     });
-                };
-            }
-
-            card.appendChild(nameSpan);
-            card.appendChild(copyBtn);
-            container.appendChild(card);
-        }
-    }
-</script>
-
-</body>
-</html>
