@@ -113,6 +113,10 @@
             cursor: pointer;
             font-weight: bold;
         }
+        .copy-btn:disabled {
+            background-color: #a0aec0;
+            cursor: not-allowed;
+        }
         .gift-box {
             background: #e6fffa;
             border: 2px dashed #2c7a7b;
@@ -160,7 +164,7 @@
     <!-- 1.5 واجهة القائمة المحفوظة للمنظم -->
     <div id="saved-list-view" class="hidden">
         <h1>قائمة القرعة المحفوظة 📋</h1>
-        <p>القائمة محفوظة في جوالك ولن تتغير عند التحديث. اضغطي (نسخ) بجانب الشخص المتواجد ليبدأ عداد الـ 5 دقائق له:</p>
+        <p>القائمة محفوظة في جوالك. اضغطي (نسخ) بجانب الشخص المتواجد ليبدأ عداد الـ 3 دقائق له (يُنسخ لمرة واحدة فقط):</p>
         
         <div id="links-container" style="margin-top: 12px;"></div>
 
@@ -177,11 +181,11 @@
         <button class="reset-btn" onclick="resetDraw()">🗑️ مسح القائمة وبدء قرعة جديدة</button>
     </div>
 
-    <!-- 2. واجهة تعيين الرقم السري لأول مرة (خلال الـ 5 دقائق) -->
+    <!-- 2. واجهة تعيين الرقم السري لأول مرة (خلال الـ 3 دقائق) -->
     <div id="create-pin-view" class="hidden">
         <h1>بطاقة سرية خاصة 🔒</h1>
         <div class="warning-box">
-            ⏳ تنبيه: الرابط صالح للتفعيل لمدة 5 دقائق فقط! ابتكر رقماً سرياً لقفل بطاقتك على جوالك للأبد.
+            ⏳ تنبيه: الرابط صالح للتفعيل لمدة 3 دقائق فقط! ابتكر رقماً سرياً لقفل بطاقتك على جوالك للأبد.
         </div>
         <p>أهلاً <strong id="new-giver-name"></strong>، اختر رقماً سرياً (من 4 أرقام):</p>
         <input type="tel" id="new-pin-input" maxlength="4" placeholder="••••">
@@ -202,7 +206,7 @@
         <h1>انتهت صلاحية التفعيل ⏳</h1>
         <div class="expired-box">
             <strong>عذراً، هذا الرابط انتهى مفعوله!</strong>
-            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">مضى أكثر من 5 دقائق على إرسال هذا الرابط، ولا يمكن فتحه من أي جهاز جديد لضمان السرية.</p>
+            <p style="color: #9b2c2c; font-size: 14px; margin-top: 8px;">مضى أكثر من 3 دقائق على إرسال هذا الرابط، ولا يمكن فتحه من أي جهاز جديد لضمان السرية.</p>
         </div>
     </div>
 
@@ -219,7 +223,7 @@
 <script>
     let currentData = null;
     let savedPairs = [];
-    const FIVE_MINUTES_MS = 5 * 60 * 1000;
+    const THREE_MINUTES_MS = 3 * 60 * 1000;
     const STORAGE_KEY = "eid_saved_draw_2027";
 
     function safeEncode(str) {
@@ -239,7 +243,6 @@
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get("g");
         
-        // 1. إذا كان الرابط يخص عضواً (يحتوي على ?g=)
         if (token) {
             try {
                 currentData = JSON.parse(safeDecode(token));
@@ -253,7 +256,7 @@
                 }
 
                 const now = Date.now();
-                if (now - currentData.ts > FIVE_MINUTES_MS) {
+                if (now - currentData.ts > THREE_MINUTES_MS) {
                     document.getElementById("expired-view").classList.remove("hidden");
                 } else {
                     document.getElementById("create-pin-view").classList.remove("hidden");
@@ -265,7 +268,6 @@
             return;
         }
 
-        // 2. إذا كانت الصفحة الرئيسية للمنظم: فحص هل توجد قرعة محفوظة مسبقاً؟
         const storedDraw = localStorage.getItem(STORAGE_KEY);
         if (storedDraw) {
             try {
@@ -316,7 +318,6 @@
             return;
         }
 
-        // خلط الأسماء عشوائياً
         for (let i = names.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             const temp = names[i];
@@ -346,8 +347,6 @@
             return;
         }
 
-        // إدراج المشارك الجديد في حلقة التوزيع بأقل تأثير ممكن (تعديل شخص واحد فقط)
-        // يفضل اختيار شخص لم يُرسل له الرابط بعد إن وجد
         let targetIndex = savedPairs.findIndex(function(p) { return !p.sent; });
         if (targetIndex === -1) {
             targetIndex = Math.floor(Math.random() * savedPairs.length);
@@ -356,9 +355,9 @@
         const affectedPerson = savedPairs[targetIndex];
         const oldReceiver = affectedPerson.receiver;
 
-        // الشخص المتأثر يهدي العضو الجديد، والعضو الجديد يهدي الشخص الذي كان مع الشخص المتأثر
         affectedPerson.receiver = newName;
-        affectedPerson.id = Math.random().toString(36).substring(2, 9); // تحديث معرفه لتوليد رابط جديد له
+        affectedPerson.id = Math.random().toString(36).substring(2, 9);
+        affectedPerson.sent = false;
 
         savedPairs.push({
             giver: newName,
@@ -371,7 +370,7 @@
         saveToStorage();
         renderSavedList();
 
-        alert("تمت إضافة (" + newName + ") بنجاح!\n\n⚠️ تنبيه مهم: يرجى إعادة نسخ وإرسال الرابط لـ (" + affectedPerson.giver + ") لأن هديته تغيرت ليشمل العضو الجديد.");
+        alert("تمت إضافة (" + newName + ") بنجاح!\n\n⚠️ تنبيه: تم إعادة تفعيل زر النسخ لـ (" + affectedPerson.giver + ") لأن هديته تغيرت ليشمل العضو الجديد.");
     }
 
     function resetDraw() {
@@ -393,7 +392,6 @@
         document.getElementById("setup-view").classList.add("hidden");
         document.getElementById("saved-list-view").classList.remove("hidden");
 
-        // ترتيب نسخة للعرض أبجدياً دون تغيير مصفوفة الحلقة الأصلية
         const displayList = savedPairs.slice().sort(function(a, b) {
             return a.giver.localeCompare(b.giver, "ar");
         });
@@ -413,37 +411,34 @@
             
             const copyBtn = document.createElement("button");
             copyBtn.className = "copy-btn";
-            copyBtn.innerText = pair.sent ? "إعادة نسخ (5 د)" : "نسخ الرابط (5 د)";
+            
             if (pair.sent) {
-                copyBtn.style.backgroundColor = "#4a5568";
+                copyBtn.innerText = "تم الإرسال 🔒";
+                copyBtn.disabled = true;
+            } else {
+                copyBtn.innerText = "نسخ الرابط (3 د)";
+                copyBtn.onclick = function() {
+                    const payload = safeEncode(JSON.stringify({
+                        f: pair.giver,
+                        t: pair.receiver,
+                        id: pair.id,
+                        ts: Date.now()
+                    }));
+                    const freshLink = baseUrl + "?g=" + payload;
+                    const msg = "عيدكم مبارك يا " + pair.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (صالح لمدة 3 دقائق فقط، افتحه وضع رقماً سرياً لقفل بطاقتك):\n" + freshLink;
+                    
+                    navigator.clipboard.writeText(msg).then(function() {
+                        const originalObj = savedPairs.find(function(p) { return p.giver === pair.giver; });
+                        if (originalObj) {
+                            originalObj.sent = true;
+                            saveToStorage();
+                        }
+                        nameSpan.innerHTML = "✅ <strong>" + pair.giver + "</strong>";
+                        copyBtn.innerText = "تم الإرسال 🔒";
+                        copyBtn.disabled = true;
+                    });
+                };
             }
-
-            copyBtn.onclick = function() {
-                const payload = safeEncode(JSON.stringify({
-                    f: pair.giver,
-                    t: pair.receiver,
-                    id: pair.id,
-                    ts: Date.now()
-                }));
-                const freshLink = baseUrl + "?g=" + payload;
-                const msg = "عيدكم مبارك يا " + pair.giver + " 🌙✨\nهذا رابطك السري لقرعة هدايا العيد (صالح لمدة 5 دقائق فقط، افتحه وضع رقماً سرياً لقفل بطاقتك):\n" + freshLink;
-                
-                navigator.clipboard.writeText(msg).then(function() {
-                    // تعليم الشخص بأنه تم إرسال رابطه وحفظ الحالة
-                    const originalObj = savedPairs.find(function(p) { return p.giver === pair.giver; });
-                    if (originalObj) {
-                        originalObj.sent = true;
-                        saveToStorage();
-                    }
-                    nameSpan.innerHTML = "✅ <strong>" + pair.giver + "</strong>";
-                    copyBtn.innerText = "تم النسخ ✓";
-                    copyBtn.style.backgroundColor = "#38a169";
-                    setTimeout(function() {
-                        copyBtn.innerText = "إعادة نسخ (5 د)";
-                        copyBtn.style.backgroundColor = "#4a5568";
-                    }, 2500);
-                });
-            };
 
             card.appendChild(nameSpan);
             card.appendChild(copyBtn);
