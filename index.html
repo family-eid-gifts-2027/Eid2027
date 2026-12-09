@@ -221,109 +221,73 @@
     </div>
 </div>
 <script>
-    let currentData = null;
-    let savedPairs = [];
-    const FIVE_MINUTES_MS = 5 * 60 * 1000;
-    const STORAGE_KEY = "eid_saved_draw_2027";
+    var currentData = null;
+    var savedPairs = [];
+    var FIVE_MIN = 300000;
+    var KEY = "eid_saved_draw_2027";
 
-    function isFemaleName(fullName) {
-        const femaleList = [
-            "ملكة", "أميرة", "اميرة", "نجمة", "أسطورة", "اسطورة", "سيدة", "بطلة", "كابتنة",
-            "منى", "نبيلة", "سلمى", "هدى", "ندى", "زينب", "مريم", "هند", "ريم", "شهد",
-            "أمل", "امل", "نوف", "سعاد", "عبير", "شروق", "خلود", "أروى", "اروى", "رنا",
-            "لمى", "سارة", "ساره", "نورة", "نوره", "فاطمة", "فاطمه", "عائشة", "عائشه",
-            "خديجة", "خديجه", "حصة", "حصه", "مها", "ليلى", "ريهام", "دلال", "نجلاء",
-            "غادة", "غاده", "هيفاء", "العنود", "الجوهرة", "البندري", "موضي", "لولوة",
-            "جواهر", "منيرة", "منيره", "لطيفة", "لطيفه", "بدرية", "بدريه", "نوال", "وداد",
-            "إيمان", "ايمان", "حنان", "آمنة", "امنه", "أسماء", "اسماء", "رغد", "جود",
-            "تالا", "لانا", "يارا", "دانا", "ديما", "روان", "بيان", "ملاك", "رحمة", "رحمه"
-        ];
-        const words = fullName.trim().split(" ");
-        for (let i = 0; i < words.length; i++) {
-            const w = words[i];
-            if (femaleList.indexOf(w) !== -1) return true;
-            if (i <= 1 && w.slice(-1) === "ة" && w !== "الزعامة" && w !== "القيادة" && w !== "الهيبة") {
-                return true;
-            }
+    function isFemale(name) {
+        var fWords = ["ملكة","أميرة","اميرة","نجمة","أسطورة","اسطورة","سيدة","بطلة","كابتنة","منى","نبيلة","سلمى","هدى","ندى","زينب","مريم","هند","ريم","شهد","أمل","امل","نوف","سعاد","عبير","شروق","خلود","أروى","اروى","رنا","لمى","سارة","ساره","نورة","نوره","فاطمة","فاطمه","عائشة","عائشه","خديجة","خديجه","حصة","حصه","مها","ليلى","ريهام","دلال","نجلاء","غادة","غاده","هيفاء","العنود","الجوهرة","البندري","موضي","لولوة","جواهر","منيرة","منيره","لطيفة","لطيفه","بدرية","بدريه","نوال","وداد","إيمان","ايمان","حنان","آمنة","امنه","أسماء","اسماء","رغد","جود","تالا","لانا","يارا","دانا","ديما","روان","بيان","ملاك","رحمة","رحمه"];
+        var parts = name.trim().split(/\s+/);
+        for (var i = 0; i < parts.length; i++) {
+            if (fWords.indexOf(parts[i]) !== -1) return true;
+            if (i <= 1 && parts[i].slice(-1) === "ة" && parts[i] !== "الزعامة" && parts[i] !== "القيادة" && parts[i] !== "الهيبة") return true;
         }
         return false;
     }
 
-    function safeEncode(str) {
-        const b64 = btoa(unescape(encodeURIComponent(str)));
-        return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    function safeEncode(s) {
+        return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     }
 
-    function safeDecode(str) {
-        let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
-        while (b64.length % 4) {
-            b64 += '=';
-        }
-        return decodeURIComponent(escape(atob(b64)));
+    function safeDecode(s) {
+        var b = s.replace(/-/g, '+').replace(/_/g, '/');
+        while (b.length % 4) b += '=';
+        return decodeURIComponent(escape(atob(b)));
     }
 
     window.onload = function() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const token = urlParams.get("g");
-        
+        var token = new URLSearchParams(window.location.search).get("g");
         if (token) {
             try {
                 currentData = JSON.parse(safeDecode(token));
                 document.getElementById("setup-view").classList.add("hidden");
-
-                const savedPin = localStorage.getItem("eid_lock_" + currentData.id);
-                if (savedPin) {
+                var pin = localStorage.getItem("eid_lock_" + currentData.id);
+                if (pin) {
                     document.getElementById("verify-pin-view").classList.remove("hidden");
                     document.getElementById("verify-giver-name").innerText = currentData.f;
-                    return;
-                }
-
-                const now = Date.now();
-                if (now - currentData.ts > FIVE_MINUTES_MS) {
+                } else if (Date.now() - currentData.ts > FIVE_MIN) {
                     document.getElementById("expired-view").classList.remove("hidden");
                 } else {
                     document.getElementById("create-pin-view").classList.remove("hidden");
                     document.getElementById("new-giver-name").innerText = currentData.f;
                 }
-            } catch (e) {
-                alert("الرابط غير صالح!");
-            }
+            } catch (e) { alert("الرابط غير صالح!"); }
             return;
         }
-
-        const storedDraw = localStorage.getItem(STORAGE_KEY);
-        if (storedDraw) {
+        var saved = localStorage.getItem(KEY);
+        if (saved) {
             try {
-                savedPairs = JSON.parse(storedDraw);
-                if (savedPairs && savedPairs.length >= 3) {
-                    renderSavedList();
-                }
-            } catch (e) {
-                localStorage.removeItem(STORAGE_KEY);
-            }
+                savedPairs = JSON.parse(saved);
+                if (savedPairs.length >= 3) renderSavedList();
+            } catch (e) { localStorage.removeItem(KEY); }
         }
     };
 
     function saveNewPin() {
-        const pin = document.getElementById("new-pin-input").value.trim();
-        if (pin.length < 4 || isNaN(pin)) {
-            alert("الرجاء إدخال 4 أرقام صحيحة.");
-            return;
-        }
+        var pin = document.getElementById("new-pin-input").value.trim();
+        if (pin.length < 4 || isNaN(pin)) { alert("أدخل 4 أرقام صحيحة."); return; }
         localStorage.setItem("eid_lock_" + currentData.id, pin);
         document.getElementById("create-pin-view").classList.add("hidden");
         showResult();
     }
 
     function checkSavedPin() {
-        const enteredPin = document.getElementById("verify-pin-input").value.trim();
-        const savedPin = localStorage.getItem("eid_lock_" + currentData.id);
-        if (enteredPin === savedPin) {
+        var pin = document.getElementById("verify-pin-input").value.trim();
+        if (pin === localStorage.getItem("eid_lock_" + currentData.id)) {
             document.getElementById("verify-pin-view").classList.add("hidden");
             showResult();
-        } else {
-            document.getElementById("pin-error").classList.remove("hidden");
-        }
+        } else { document.getElementById("pin-error").classList.remove("hidden"); }
     }
 
     function showResult() {
@@ -333,23 +297,21 @@
     }
 
     function generateLinks() {
-        const rawText = document.getElementById("names-input").value;
-        let names = rawText.split("\n").map(function(n) { return n.trim(); }).filter(function(n) { return n !== ""; });
-
-        if (names.length < 3) {
-            alert("الرجاء إدخال 3 أسماء على الأقل.");
-            return;
+        var lines = document.getElementById("names-input").value.split("\n");
+        var names = [];
+        for (var k = 0; k < lines.length; k++) {
+            var n = lines[k].trim();
+            if (n !== "") names.push(n);
         }
+        if (names.length < 3) { alert("أدخل 3 أسماء على الأقل."); return; }
 
-        for (let i = names.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            const temp = names[i];
-            names[i] = names[j];
-            names[j] = temp;
+        for (var i = names.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = names[i]; names[i] = names[j]; names[j] = t;
         }
 
         savedPairs = [];
-        for (let i = 0; i < names.length; i++) {
+        for (var i = 0; i < names.length; i++) {
             savedPairs.push({
                 giver: names[i],
                 receiver: names[(i + 1) % names.length],
@@ -357,49 +319,43 @@
                 sent: false
             });
         }
-
-        saveToStorage();
+        localStorage.setItem(KEY, JSON.stringify(savedPairs));
         renderSavedList();
     }
 
     function addNewParticipant() {
-        const input = document.getElementById("new-member-input");
-        const newName = input.value.trim();
-        if (!newName) {
-            alert("الرجاء كتابة اسم المشارك الجديد.");
-            return;
+        var input = document.getElementById("new-member-input");
+        var newName = input.value.trim();
+        if (!newName) { alert("اكتب اسم المشارك الجديد."); return; }
+
+        var idx = -1;
+        for (var i = 0; i < savedPairs.length; i++) {
+            if (!savedPairs[i].sent) { idx = i; break; }
         }
+        if (idx === -1) idx = Math.floor(Math.random() * savedPairs.length);
 
-        let targetIndex = savedPairs.findIndex(function(p) { return !p.sent; });
-        if (targetIndex === -1) {
-            targetIndex = Math.floor(Math.random() * savedPairs.length);
-        }
-
-        const affectedPerson = savedPairs[targetIndex];
-        const oldReceiver = affectedPerson.receiver;
-
-        affectedPerson.receiver = newName;
-        affectedPerson.id = Math.random().toString(36).substring(2, 9);
-        affectedPerson.sent = false;
+        var affected = savedPairs[idx];
+        var oldRec = affected.receiver;
+        affected.receiver = newName;
+        affected.id = Math.random().toString(36).substring(2, 9);
+        affected.sent = false;
 
         savedPairs.push({
             giver: newName,
-            receiver: oldReceiver,
+            receiver: oldRec,
             id: Math.random().toString(36).substring(2, 9),
             sent: false
         });
 
         input.value = "";
-        saveToStorage();
+        localStorage.setItem(KEY, JSON.stringify(savedPairs));
         renderSavedList();
-
-        alert("تمت إضافة (" + newName + ") بنجاح!\n\n⚠️ تنبيه: تم إعادة تفعيل زر النسخ لـ (" + affectedPerson.giver + ") لأن هديته تغيرت ليشمل العضو الجديد.");
+        alert("تمت إضافة (" + newName + ")!\nتنبيه: أعيدي إرسال الرابط لـ (" + affected.giver + ") لأن هديته تغيرت.");
     }
 
     function resetDraw() {
-        const confirmReset = confirm("هل أنتِ متأكدة من مسح القائمة الحالية وبدء قرعة جديدة؟\n(سيتم مسح التوزيع الحالي من جوالك)");
-        if (confirmReset) {
-            localStorage.removeItem(STORAGE_KEY);
+        if (confirm("هل أنتِ متأكدة من مسح القائمة الحالية وبدء قرعة جديدة؟")) {
+            localStorage.removeItem(KEY);
             savedPairs = [];
             document.getElementById("saved-list-view").classList.add("hidden");
             document.getElementById("setup-view").classList.remove("hidden");
@@ -407,67 +363,62 @@
         }
     }
 
-    function saveToStorage() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPairs));
-    }
-
     function renderSavedList() {
         document.getElementById("setup-view").classList.add("hidden");
         document.getElementById("saved-list-view").classList.remove("hidden");
 
-        const displayList = savedPairs.slice().sort(function(a, b) {
+        var list = savedPairs.slice().sort(function(a, b) {
             return a.giver.localeCompare(b.giver, "ar");
         });
 
-        const container = document.getElementById("links-container");
+        var container = document.getElementById("links-container");
         container.innerHTML = "";
-        const baseUrl = window.location.origin + window.location.pathname;
+        var baseUrl = window.location.origin + window.location.pathname;
 
-        for (let i = 0; i < displayList.length; i++) {
-            const pair = displayList[i];
-
-            const card = document.createElement("div");
-            card.className = "link-card";
-            
-            const nameSpan = document.createElement("span");
-            nameSpan.innerHTML = (pair.sent ? "✅ " : "") + "<strong>" + pair.giver + "</strong>";
-            
-            const copyBtn = document.createElement("button");
-            copyBtn.className = "copy-btn";
-            
-            if (pair.sent) {
-                copyBtn.innerText = "تم الإرسال 🔒";
-                copyBtn.disabled = true;
-            } else {
-                copyBtn.innerText = "نسخ الرابط (5 د)";
-                copyBtn.onclick = function() {
-                    const payload = safeEncode(JSON.stringify({
-                        f: pair.giver,
-                        t: pair.receiver,
-                        id: pair.id,
-                        ts: Date.now()
-                    }));
-                    const freshLink = baseUrl + "?g=" + payload;
-                    
-                    const female = isFemaleName(pair.giver);
-                    const readyWord = female ? "مستعدة" : "مستعد";
-                    const fastWord = female ? "سريعة" : "سريع";
-                    
-                    const msg = pair.giver + " " + readyWord + " تشتري الهدية 🎁🎉 هذا رابطك السري لقرعة هدايا العيد خليك " + fastWord + " ⏳️⚡️ ( الرابط صالح لمدة ٥ دقائق فقط )\n" + freshLink;
-                    
-                    navigator.clipboard.writeText(msg).then(function() {
-                        const originalObj = savedPairs.find(function(p) { return p.giver === pair.giver; });
-                        if (originalObj) {
-                            originalObj.sent = true;
-                            saveToStorage();
-                        }
-                        nameSpan.innerHTML = "✅ <strong>" + pair.giver + "</strong>";
-                        copyBtn.innerText = "تم الإرسال 🔒";
-                        copyBtn.disabled = true;
-                    });
-                };
-            }
-
-            card.appendChild(nameSpan);
-            card.appendChild(copyBtn);
-            container.appendChild(card);
+        for (var i = 0; i < list.length; i++) {
+            (function(pair) {
+                var card = document.createElement("div");
+                card.className = "link-card";
+                
+                var span = document.createElement("span");
+                span.innerHTML = (pair.sent ? "✅ " : "") + "<strong>" + pair.giver + "</strong>";
+                
+                var btn = document.createElement("button");
+                btn.className = "copy-btn";
+                
+                if (pair.sent) {
+                    btn.innerText = "تم الإرسال 🔒";
+                    btn.disabled = true;
+                } else {
+                    btn.innerText = "نسخ الرابط (5 د)";
+                    btn.onclick = function() {
+                        var payload = safeEncode(JSON.stringify({
+                            f: pair.giver,
+                            t: pair.receiver,
+                            id: pair.id,
+                            ts: Date.now()
+                        }));
+                        var link = baseUrl + "?g=" + payload;
+                        var fem = isFemale(pair.giver);
+                        var msg = pair.giver + " " + (fem ? "مستعدة" : "مستعد") + " تشتري الهدية 🎁🎉 هذا رابطك السري لقرعة هدايا العيد خليك " + (fem ? "سريعة" : "سريع") + " ⏳️⚡️ ( الرابط صالح لمدة ٥ دقائق فقط )\n" + link;
+                        
+                        navigator.clipboard.writeText(msg).then(function() {
+                            for (var m = 0; m < savedPairs.length; m++) {
+                                if (savedPairs[m].giver === pair.giver) savedPairs[m].sent = true;
+                            }
+                            localStorage.setItem(KEY, JSON.stringify(savedPairs));
+                            span.innerHTML = "✅ <strong>" + pair.giver + "</strong>";
+                            btn.innerText = "تم الإرسال 🔒";
+                            btn.disabled = true;
+                        });
+                    };
+                }
+                card.appendChild(span);
+                card.appendChild(btn);
+                container.appendChild(card);
+            })(list[i]);
+        }
+    }
+</script>
+</body>
+</html>
